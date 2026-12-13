@@ -286,6 +286,17 @@
     .tx-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
     .tx-right { text-align: right; white-space: nowrap; }
     .tx-amt { font-size: 14px; font-weight: 700; }
+    .tx-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      margin-top: 2px;
+    }
+    .btn-edit-mini {
+      background: none; border: none; color: #2563eb; font-size: 12px; font-weight: 600; cursor: pointer; padding: 2px 6px;
+    }
+    .btn-edit-mini:hover { text-decoration: underline; }
     .btn-del-mini {
       background: none; border: none; color: #94a3b8; font-size: 12px; cursor: pointer; padding: 2px 5px;
     }
@@ -399,6 +410,10 @@
       background: #0f172a;
       color: #fff;
       border-color: #0f172a;
+    }
+    .form-tab:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
     }
     .form-group { margin-bottom: 11px; }
     .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -626,7 +641,7 @@
           <div>
             <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-              目前版本：<strong id="app-version-top" style="color:#0f172a;">v2.2.2</strong>（支援台股＋台北富邦美股複委託）
+              目前版本：<strong id="app-version-top" style="color:#0f172a;">v2.3.0</strong>（支援台股＋台北富邦美股複委託）
             </div>
           </div>
           <button class="btn btn-dark" onclick="forceReloadApp()">🔄 重新載入頁面（套用最新更新）</button>
@@ -762,7 +777,7 @@
       </div>
 
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v2.2.2</span> • Local-First Offline PWA
+        智慧記帳本 <span id="app-version-footer">v2.3.0</span> • Local-First Offline PWA
       </div>
     </section>
   </main>
@@ -787,7 +802,7 @@
   <div id="entry-modal" class="modal-backdrop" onclick="if(event.target===this) closeEntryModal()">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h2>新增一筆紀錄</h2>
+        <h2 id="entry-modal-title">新增一筆紀錄</h2>
         <button class="close-btn" onclick="closeEntryModal()">✕</button>
       </div>
 
@@ -859,7 +874,10 @@
           <label>備註（選填）</label>
           <input type="text" id="cash-note" placeholder="輸入消費明細或換匯說明..." />
         </div>
-        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:11px;font-size:14px;">儲存紀錄</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="cash-cancel-btn" class="btn" style="display:none;flex:1;justify-content:center;padding:11px;" onclick="closeEntryModal()">取消</button>
+          <button type="submit" id="cash-submit-btn" class="btn btn-primary" style="flex:2;width:100%;justify-content:center;padding:11px;font-size:14px;">儲存紀錄</button>
+        </div>
       </form>
 
       <!-- B. 台美股雙市場投資表單 -->
@@ -943,7 +961,10 @@
           <label>備註（選填）</label>
           <input type="text" id="stk-note" placeholder="例如：富邦複委託定期定額 / 季配息" />
         </div>
-        <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:11px;font-size:14px;">確認寫入投資帳本</button>
+        <div style="display:flex;gap:8px;">
+          <button type="button" id="stk-cancel-btn" class="btn" style="display:none;flex:1;justify-content:center;padding:11px;" onclick="closeEntryModal()">取消</button>
+          <button type="submit" id="stk-submit-btn" class="btn btn-primary" style="flex:2;width:100%;justify-content:center;padding:11px;font-size:14px;">確認寫入投資帳本</button>
+        </div>
       </form>
     </div>
   </div>
@@ -1021,7 +1042,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v2.2.2";
+    const APP_VERSION = "v2.3.0";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `// 智慧記帳本 — 無狀態台股＋美股＋匯率報價轉發器 (Cloudflare Worker v2.0)
@@ -1190,6 +1211,7 @@ export default {
     let currentTxFilter = "ALL";
     let currentEntryTab = "EXPENSE";
     let currentFormStockMarket = "TW";
+    let editingEntry = null; // null（新增模式）或 { store: "cash_transactions" | "stock_trades", id: string }
     let syncCooldownTimer = null;
 
     const EXPENSE_CATEGORIES = ["餐飲美食", "交通通勤", "日常採買", "居家帳單", "娛樂休閒", "醫療保健", "服飾美容", "其他支出"];
@@ -1710,6 +1732,9 @@ export default {
           </div>
           <div class="tx-right">
             <div class="tx-amt" style="color:${item.amtColor}">${item.amtText}</div>
+            <div class="tx-actions">
+              <button type="button" class="btn-edit-mini" onclick="openEditEntryModal('${escJs(item.store)}', '${escJs(item.rawId)}', false)">✎ 編輯</button>
+            </div>
           </div>
         </div>
       `).join("");
@@ -1886,7 +1911,10 @@ export default {
               <div class="tx-title">${escHtml(tr.date)} • ${escHtml(lbl)}</div>
               <div class="tx-meta">股數 ${tr.shares}｜單價 ${tr.price}｜手續費 ${fmtMoney(tr.fee, cur)}｜稅 ${fmtMoney(tr.tax, cur)}</div>
             </div>
-            <button class="btn-del-mini" onclick="deleteRecord('stock_trades', '${escJs(tr.id)}', true)">刪除</button>
+            <div class="tx-actions">
+              <button type="button" class="btn-edit-mini" onclick="openEditEntryModal('stock_trades', '${escJs(tr.id)}', true)">✎ 編輯</button>
+              <button type="button" class="btn-del-mini" onclick="deleteRecord('stock_trades', '${escJs(tr.id)}', true)">刪除</button>
+            </div>
           </div>
         `;
       }).join("");
@@ -2083,7 +2111,10 @@ export default {
           </div>
           <div class="tx-right">
             <div class="tx-amt" style="color:${item.amtColor}">${item.amtText}</div>
-            <button class="btn-del-mini" onclick="deleteRecord('${item.store}', '${item.rawId}', false)">刪除</button>
+            <div class="tx-actions">
+              <button type="button" class="btn-edit-mini" onclick="openEditEntryModal('${escJs(item.store)}', '${escJs(item.rawId)}', false)">✎ 編輯</button>
+              <button type="button" class="btn-del-mini" onclick="deleteRecord('${escJs(item.store)}', '${escJs(item.rawId)}', false)">刪除</button>
+            </div>
           </div>
         </div>
       `).join("");
@@ -2102,17 +2133,160 @@ export default {
       showToast("已刪除紀錄並重算帳務");
     }
 
-    // 記一筆 Modal 控制
+    // 記一筆 / 編輯紀錄 Modal 控制
+    function ensureSelectOption(selectEl, value, fallbackLabel) {
+      if (!selectEl || value === undefined || value === null || value === "") return;
+      const exists = Array.from(selectEl.options).some(opt => opt.value === String(value));
+      if (!exists) {
+        const opt = document.createElement("option");
+        opt.value = String(value);
+        opt.textContent = fallbackLabel || String(value);
+        selectEl.appendChild(opt);
+      }
+      selectEl.value = String(value);
+    }
+
+    function updateEntryModalChrome() {
+      const isEdit = Boolean(editingEntry);
+      document.getElementById("entry-modal-title").textContent = isEdit ? "編輯交易紀錄" : "新增一筆紀錄";
+      document.getElementById("cash-submit-btn").textContent = isEdit ? "💾 儲存修改" : "儲存紀錄";
+      document.getElementById("stk-submit-btn").textContent = isEdit ? "💾 儲存修改" : "確認寫入投資帳本";
+      document.getElementById("cash-cancel-btn").style.display = isEdit ? "inline-flex" : "none";
+      document.getElementById("stk-cancel-btn").style.display = isEdit ? "inline-flex" : "none";
+
+      // 編輯模式鎖定資料表大類（日常收支/轉帳 彼此可互轉；台美股投資 可切換台美股與交易類型）
+      document.querySelectorAll(".form-tab").forEach(btn => {
+        if (!isEdit) {
+          btn.disabled = false;
+        } else if (editingEntry.store === "stock_trades") {
+          btn.disabled = btn.dataset.etype !== "STOCK";
+        } else {
+          btn.disabled = btn.dataset.etype === "STOCK";
+        }
+      });
+    }
+
+    function resetEntryFormFields() {
+      const today = todayStr();
+      document.getElementById("cash-amount").value = "";
+      document.getElementById("cash-date").value = today;
+      document.getElementById("tf-from-amount").value = "";
+      document.getElementById("tf-to-amount").value = "";
+      document.getElementById("tf-date").value = today;
+      document.getElementById("cash-note").value = "";
+
+      document.getElementById("stk-trade-type").value = "BUY";
+      document.getElementById("stk-symbol").value = "";
+      document.getElementById("stk-name").value = "";
+      document.getElementById("stk-shares").value = "";
+      document.getElementById("stk-price").value = "";
+      document.getElementById("stk-fee").value = "0";
+      document.getElementById("stk-tax").value = "0";
+      document.getElementById("stk-date").value = today;
+      document.getElementById("stk-note").value = "";
+    }
+
     function openEntryModal() {
-      document.getElementById("cash-date").value = todayStr();
-      document.getElementById("tf-date").value = todayStr();
-      document.getElementById("stk-date").value = todayStr();
+      editingEntry = null;
+      resetEntryFormFields();
       populateAccountSelects();
+      updateEntryModalChrome();
       setEntryTab("EXPENSE");
       document.getElementById("entry-modal").classList.add("open");
     }
 
+    function openEditEntryModal(store, id, closeDetail) {
+      if (closeDetail) {
+        document.getElementById("detail-modal").classList.remove("open");
+      }
+      resetEntryFormFields();
+      populateAccountSelects();
+
+      if (store === "cash_transactions") {
+        const tx = state.cashTransactions.find(x => x.id === id);
+        if (!tx) { showToast("找不到該筆交易紀錄"); return; }
+
+        editingEntry = { store: "cash_transactions", id: tx.id };
+        updateEntryModalChrome();
+
+        const tab = (tx.type === "INCOME" || tx.type === "TRANSFER") ? tx.type : "EXPENSE";
+        setEntryTab(tab);
+
+        if (tab === "TRANSFER") {
+          ensureSelectOption(document.getElementById("tf-from-account"), tx.accountId, `⚠️ 原轉出帳戶已刪除 (${tx.currency || "TWD"})`);
+          ensureSelectOption(document.getElementById("tf-to-account"), tx.toAccountId, `⚠️ 原轉入帳戶已刪除 (${tx.toCurrency || tx.currency || "TWD"})`);
+          onTransferAccountChange();
+          if ((tx.toCurrency || tx.currency) && tx.currency && tx.toCurrency && tx.currency !== tx.toCurrency) {
+            document.getElementById("tf-from-amt-label").textContent = `轉出金額 (${tx.currency})`;
+            document.getElementById("tf-to-amt-label").textContent = `實際入帳金額 (${tx.toCurrency})`;
+            document.getElementById("tf-to-amt-group").style.display = "block";
+            document.getElementById("tf-to-amount").required = true;
+            document.getElementById("tf-fx-preview").style.display = "block";
+            document.getElementById("tf-fx-pair").textContent = `${tx.currency} → ${tx.toCurrency}`;
+          }
+          document.getElementById("tf-from-amount").value = tx.amount ?? "";
+          if (tx.toAmount !== undefined && tx.toAmount !== null && tx.toAmount !== "") {
+            document.getElementById("tf-to-amount").value = tx.toAmount;
+          } else {
+            document.getElementById("tf-to-amount").value = tx.amount ?? "";
+          }
+          document.getElementById("tf-date").value = tx.date || todayStr();
+          updateFxTransferPreview();
+        } else {
+          document.getElementById("cash-amount").value = tx.amount ?? "";
+          ensureSelectOption(document.getElementById("cash-category"), tx.category, tx.category);
+          ensureSelectOption(document.getElementById("cash-account"), tx.accountId, `⚠️ 原帳戶已刪除 (${tx.currency || "TWD"})`);
+          onCashAccountChange();
+          document.getElementById("cash-date").value = tx.date || todayStr();
+        }
+        document.getElementById("cash-note").value = tx.note || "";
+      } else if (store === "stock_trades") {
+        const tr = state.stockTrades.find(x => x.id === id);
+        if (!tr) { showToast("找不到該筆投資紀錄"); return; }
+
+        editingEntry = { store: "stock_trades", id: tr.id };
+        const mkt = tr.market || "TW";
+        currentFormStockMarket = mkt;
+        updateEntryModalChrome();
+
+        // 切換至投資表單但不覆寫原始手續費與稅額
+        currentEntryTab = "STOCK";
+        document.querySelectorAll(".form-tab").forEach(b => b.classList.toggle("active", b.dataset.etype === "STOCK"));
+        document.getElementById("cash-form").style.display = "none";
+        document.getElementById("stock-form").style.display = "block";
+
+        setFormStockMarket(mkt, true);
+        document.getElementById("stk-trade-type").value = tr.tradeType || "BUY";
+        onStockFormChange(true);
+
+        ensureSelectOption(document.getElementById("stk-asset-type"), tr.assetType, tr.assetType);
+        document.getElementById("stk-symbol").value = (tr.symbol || "").toUpperCase();
+        document.getElementById("stk-name").value = tr.name || "";
+
+        // 兼容舊版僅有 grossDividend 的現金股利資料
+        if (tr.tradeType === "CASH_DIVIDEND" && !(Number(tr.shares) > 0 && Number(tr.price) > 0) && Number(tr.grossDividend) > 0) {
+          document.getElementById("stk-shares").value = 1;
+          document.getElementById("stk-price").value = tr.grossDividend;
+        } else {
+          document.getElementById("stk-shares").value = tr.shares ?? "";
+          document.getElementById("stk-price").value = tr.price ?? 0;
+        }
+
+        document.getElementById("stk-fee").value = tr.fee ?? 0;
+        document.getElementById("stk-tax").value = tr.tax ?? 0;
+        ensureSelectOption(document.getElementById("stk-account"), tr.settlementAccountId, `⚠️ 原交割帳戶已刪除 (${mkt === "US" ? "USD" : "TWD"})`);
+        document.getElementById("stk-date").value = tr.date || todayStr();
+        document.getElementById("stk-note").value = tr.note || "";
+        updateStockNetPreview();
+      } else {
+        return;
+      }
+
+      document.getElementById("entry-modal").classList.add("open");
+    }
+
     function closeEntryModal() {
+      editingEntry = null;
       document.getElementById("entry-modal").classList.remove("open");
     }
 
@@ -2148,6 +2322,10 @@ export default {
     }
 
     function setEntryTab(tab) {
+      if (editingEntry) {
+        if (editingEntry.store === "stock_trades" && tab !== "STOCK") return;
+        if (editingEntry.store === "cash_transactions" && tab === "STOCK") return;
+      }
       currentEntryTab = tab;
       document.querySelectorAll(".form-tab").forEach(b => b.classList.toggle("active", b.dataset.etype === tab));
       const cashForm = document.getElementById("cash-form");
@@ -2220,6 +2398,10 @@ export default {
     async function submitCashEntry(e) {
       e.preventDefault();
       const note = document.getElementById("cash-note").value.trim();
+      const isEdit = Boolean(editingEntry && editingEntry.store === "cash_transactions");
+      const origTx = isEdit ? state.cashTransactions.find(x => x.id === editingEntry.id) : null;
+      const entryId = isEdit ? editingEntry.id : genId("tx");
+      let entry = null;
 
       if (currentEntryTab === "TRANSFER") {
         const fromId = document.getElementById("tf-from-account").value;
@@ -2241,15 +2423,15 @@ export default {
           toAmt = parseFloat(document.getElementById("tf-to-amount").value) || 0;
           if (toAmt <= 0) { showToast("跨幣別換匯請輸入實際入帳金額"); return; }
           fxRate = fromAcc.currency === "TWD" ? Number((fromAmt / toAmt).toFixed(4)) : Number((toAmt / fromAmt).toFixed(4));
-          // 若為換匯，順便更新最新參考匯率
-          if (fxRate > 20 && fxRate < 50) {
+          // 僅在新增換匯時順便更新最新參考匯率，避免修改歷史換匯覆蓋目前匯率
+          if (!isEdit && fxRate > 20 && fxRate < 50) {
             state.settings.usdTwdRate = Number(fxRate.toFixed(2));
             await idbPut("settings", { key: "usdTwdRate", value: state.settings.usdTwdRate });
           }
         }
 
-        const entry = {
-          id: genId("tx"),
+        entry = {
+          id: entryId,
           type: "TRANSFER",
           amount: fromAmt,
           currency: fromAcc.currency,
@@ -2262,39 +2444,41 @@ export default {
           date: document.getElementById("tf-date").value || todayStr(),
           note
         };
-        state.cashTransactions.push(entry);
-        await idbPut("cash_transactions", entry);
       } else {
         const accId = document.getElementById("cash-account").value;
         const acc = state.accounts.find(a => a.id === accId);
         const amt = parseFloat(document.getElementById("cash-amount").value) || 0;
         if (amt <= 0) { showToast("請輸入有效金額"); return; }
 
-        const entry = {
-          id: genId("tx"),
+        entry = {
+          id: entryId,
           type: currentEntryTab,
           amount: amt,
-          currency: acc ? acc.currency : "TWD",
+          currency: acc ? acc.currency : (origTx ? (origTx.currency || "TWD") : "TWD"),
           category: document.getElementById("cash-category").value,
           accountId: accId,
           date: document.getElementById("cash-date").value || todayStr(),
           note
         };
-        state.cashTransactions.push(entry);
-        await idbPut("cash_transactions", entry);
       }
 
-      document.getElementById("cash-amount").value = "";
-      document.getElementById("tf-from-amount").value = "";
-      document.getElementById("tf-to-amount").value = "";
-      document.getElementById("cash-note").value = "";
+      if (isEdit) {
+        const idx = state.cashTransactions.findIndex(x => x.id === entryId);
+        if (idx >= 0) state.cashTransactions[idx] = entry;
+        else state.cashTransactions.push(entry);
+      } else {
+        state.cashTransactions.push(entry);
+      }
+      await idbPut("cash_transactions", entry);
+
+      resetEntryFormFields();
       closeEntryModal();
       refreshAllViews();
-      showToast("已儲存紀錄！");
+      showToast(isEdit ? "已更新交易紀錄並重算餘額！" : "已儲存紀錄！");
     }
 
     // 台美股表單邏輯
-    function setFormStockMarket(mkt) {
+    function setFormStockMarket(mkt, skipRecalc = false) {
       currentFormStockMarket = mkt;
       document.getElementById("form-mkt-tw").classList.toggle("active", mkt === "TW");
       document.getElementById("form-mkt-us").classList.toggle("active", mkt === "US");
@@ -2330,10 +2514,10 @@ export default {
       }
 
       populateStockAccounts();
-      onStockFormChange();
+      onStockFormChange(skipRecalc);
     }
 
-    function onStockFormChange() {
+    function onStockFormChange(skipRecalc = false) {
       const tType = document.getElementById("stk-trade-type").value;
       const cur = currentFormStockMarket === "US" ? "USD" : "TWD";
       const priceInput = document.getElementById("stk-price");
@@ -2357,7 +2541,11 @@ export default {
         document.getElementById("stk-tax-label").textContent = currentFormStockMarket === "US" ? "SEC賣出交易所費 (USD)" : "證券交易稅 (TWD)";
         if (priceInput.value === "0") priceInput.value = "";
       }
-      recalcStockCosts();
+      if (!skipRecalc) {
+        recalcStockCosts();
+      } else {
+        updateStockNetPreview();
+      }
     }
 
     function recalcStockCosts() {
@@ -2453,8 +2641,11 @@ export default {
       if (tradeType !== "STOCK_DIVIDEND" && price <= 0) { showToast("單價／配息金額必須大於 0"); return; }
       if (fee < 0 || tax < 0) { showToast("手續費與稅費不可為負數"); return; }
 
+      const isEdit = Boolean(editingEntry && editingEntry.store === "stock_trades");
+      const tradeId = isEdit ? editingEntry.id : genId("tr");
+
       const trade = {
-        id: genId("tr"),
+        id: tradeId,
         market: mkt,
         symbol,
         name,
@@ -2469,7 +2660,13 @@ export default {
         note: document.getElementById("stk-note").value.trim()
       };
 
-      state.stockTrades.push(trade);
+      if (isEdit) {
+        const idx = state.stockTrades.findIndex(x => x.id === tradeId);
+        if (idx >= 0) state.stockTrades[idx] = trade;
+        else state.stockTrades.push(trade);
+      } else {
+        state.stockTrades.push(trade);
+      }
       await idbPut("stock_trades", trade);
 
       // 若該標的尚無報價快取且有成交價，自動建立基準現價
@@ -2480,15 +2677,13 @@ export default {
         await idbPut("stock_quotes", qItem);
       }
 
-      document.getElementById("stk-symbol").value = "";
-      document.getElementById("stk-name").value = "";
-      document.getElementById("stk-shares").value = "";
-      document.getElementById("stk-price").value = "";
-      document.getElementById("stk-note").value = "";
+      resetEntryFormFields();
       closeEntryModal();
       setPortfolioMarket(mkt);
       refreshAllViews();
-      showToast(`已寫入${mkt === "US" ? "複委託美股" : "台股"}紀錄！`);
+      showToast(isEdit
+        ? `已更新${mkt === "US" ? "複委託美股" : "台股"}紀錄並重算庫存與交割餘額！`
+        : `已寫入${mkt === "US" ? "複委託美股" : "台股"}紀錄！`);
     }
 
     // 設定頁功能
@@ -2929,6 +3124,7 @@ export default {
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        editingEntry = null;
         document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
       }
     });
