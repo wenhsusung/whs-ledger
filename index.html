@@ -302,7 +302,7 @@
     }
     .btn-del-mini:hover { color: #dc2626; }
 
-    /* Bottom Nav — 貼齊螢幕最下方邊界，移除多餘底部安全區留白 */
+    /* Bottom Nav — 5 分頁固定於螢幕最下方邊界，移除多餘底部安全區留白 */
     nav.bottom-nav {
       flex-shrink: 0;
       position: relative;
@@ -311,7 +311,7 @@
       background: #ffffff;
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(5, 1fr);
       padding: 6px 0 8px;
     }
     .acc-manage-item {
@@ -343,11 +343,125 @@
       flex-direction: column;
       align-items: center;
       gap: 3px;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
       color: var(--text-muted);
       cursor: pointer;
-      padding: 4px 0;
+      padding: 4px 2px;
+      white-space: nowrap;
+    }
+    /* Trends / SVG Chart Styles */
+    .chart-shell {
+      width: 100%;
+      overflow: hidden;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 8px 4px 4px;
+    }
+    .chart-shell svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .chart-inspector {
+      margin-top: 10px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+    .chart-inspector-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .chart-inspector-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 12px;
+      font-size: 11.5px;
+      color: #475569;
+    }
+    .chart-legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-top: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 3px;
+      border-radius: 2px;
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+    .mini-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    .mini-table th {
+      text-align: left;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 700;
+      padding: 6px 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    .mini-table td {
+      padding: 8px 4px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+    }
+    .mini-table th.num, .mini-table td.num { text-align: right; white-space: nowrap; }
+    .mini-table tr:last-child td { border-bottom: none; }
+    .snap-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .snap-item:last-child { border-bottom: none; }
+    .snap-main { flex: 1; min-width: 0; }
+    .snap-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .snap-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+    .alloc-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .alloc-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+    }
+    .alloc-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--text-muted);
+    }
+    .alloc-item-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      margin-top: 2px;
     }
     .nav-item.active { color: #2563eb; }
     .nav-icon { font-size: 18px; line-height: 1; }
@@ -415,8 +529,9 @@
       opacity: 0.35;
       cursor: not-allowed;
     }
-    .form-group { margin-bottom: 11px; }
-    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-group { margin-bottom: 11px; min-width: 0; }
+    .form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 40px; }
     label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 4px; }
     input, select, textarea {
       width: 100%;
@@ -617,7 +732,82 @@
       <div id="portfolio-holdings-list"></div>
     </section>
 
-    <!-- 3. 交易明細 Transactions -->
+    <!-- 3. 資產趨勢 Trends -->
+    <section id="view-trends" class="view">
+      <div class="seg-control seg-control-3">
+        <button id="trend-mkt-NET_WORTH" class="seg-btn active" onclick="setTrendMetric('NET_WORTH')">💰 總淨資產</button>
+        <button id="trend-mkt-TW_STOCK" class="seg-btn" onclick="setTrendMetric('TW_STOCK')">🇹🇼 台股損益</button>
+        <button id="trend-mkt-US_STOCK" class="seg-btn" onclick="setTrendMetric('US_STOCK')">🇺🇸 美股損益</button>
+      </div>
+
+      <div id="trend-stock-subtoggle" class="seg-control" style="display:none;margin-bottom:10px;">
+        <button id="trend-sub-VALUE_COST" class="seg-btn active" onclick="setTrendStockMode('VALUE_COST')">📈 市值 vs. 投入成本</button>
+        <button id="trend-sub-TOTAL_RETURN" class="seg-btn" onclick="setTrendStockMode('TOTAL_RETURN')">🏆 累計含息總報酬</button>
+      </div>
+
+      <div class="filter-pills" style="margin-bottom:10px;">
+        <button class="pill" data-trange="30D" onclick="setTrendRange('30D', this)">近 30 天</button>
+        <button class="pill" data-trange="90D" onclick="setTrendRange('90D', this)">近 90 天</button>
+        <button class="pill" data-trange="YTD" onclick="setTrendRange('YTD', this)">今年以來</button>
+        <button class="pill active" data-trange="ALL" onclick="setTrendRange('ALL', this)">全部區間</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span id="trend-card-title">總資產淨值走勢 (TWD)</span>
+          <span id="trend-card-sub" style="font-size:11px;color:#2563eb;">點擊圖表節點檢視當日明細</span>
+        </div>
+        <div class="stat-row" style="margin-bottom:12px;">
+          <div class="stat-box">
+            <div class="lbl" id="trend-stat-latest-lbl">最新淨值</div>
+            <div id="trend-stat-latest" class="val">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="lbl" id="trend-stat-change-lbl">區間變化</div>
+            <div id="trend-stat-change" class="val">--</div>
+          </div>
+          <div class="stat-box">
+            <div class="lbl">區間高 / 低</div>
+            <div id="trend-stat-hilo" class="val" style="font-size:12px;line-height:1.35;">--</div>
+          </div>
+        </div>
+        <div id="trend-chart-container" class="chart-shell"></div>
+        <div id="trend-chart-legend" class="chart-legend-row"></div>
+        <div id="trend-point-inspector" class="chart-inspector" style="display:none;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>🥧 當下資產配置結構</span>
+          <span id="trend-alloc-fx" style="font-size:11px;color:var(--text-muted);"></span>
+        </div>
+        <div id="trend-allocation-wrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>📅 月度投資現金流（已實現損益 ＋ 實領股息）</span>
+          <span style="font-size:11px;color:var(--text-muted);">即時由交易紀錄彙整</span>
+        </div>
+        <div id="trend-monthly-table-wrap"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="flex-wrap:wrap;gap:8px;">
+          <span>🗂️ 歷史資產快照管理</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn" style="padding:4px 9px;font-size:11px;" onclick="manualUpdateTodaySnapshot()">📸 更新今日快照</button>
+            <button type="button" class="btn btn-primary" style="padding:4px 9px;font-size:11px;" onclick="openSnapshotModal(null)">＋ 補登歷史快照</button>
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;">
+          每次同步報價或記帳時會自動記錄今日快照；你也可以點擊「＋ 補登歷史快照」手動輸入過去各月底的資產與投資數據，快速建立完整趨勢曲線。
+        </div>
+        <div id="trend-snapshots-list"></div>
+      </div>
+    </section>
+
+    <!-- 4. 交易明細 Transactions -->
     <section id="view-transactions" class="view">
       <div class="card">
         <div class="filter-pills">
@@ -641,7 +831,7 @@
           <div>
             <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-              目前版本：<strong id="app-version-top" style="color:#0f172a;">v2.3.0</strong>（支援台股＋台北富邦美股複委託）
+              目前版本：<strong id="app-version-top" style="color:#0f172a;">v2.4.0</strong>（支援台股＋台北富邦美股複委託）
             </div>
           </div>
           <button class="btn btn-dark" onclick="forceReloadApp()">🔄 重新載入頁面（套用最新更新）</button>
@@ -777,7 +967,7 @@
       </div>
 
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v2.3.0</span> • Local-First Offline PWA
+        智慧記帳本 <span id="app-version-footer">v2.4.0</span> • Local-First Offline PWA
       </div>
     </section>
   </main>
@@ -790,11 +980,14 @@
     <button class="nav-item" data-view="portfolio" onclick="switchView('portfolio')">
       <span class="nav-icon">📈</span><span>投資庫存</span>
     </button>
+    <button class="nav-item" data-view="trends" onclick="switchView('trends')">
+      <span class="nav-icon">📉</span><span>資產趨勢</span>
+    </button>
     <button class="nav-item" data-view="transactions" onclick="switchView('transactions')">
       <span class="nav-icon">🧾</span><span>交易明細</span>
     </button>
     <button class="nav-item" data-view="settings" onclick="switchView('settings')">
-      <span class="nav-icon">⚙️</span><span>設定與備份</span>
+      <span class="nav-icon">⚙️</span><span>設定</span>
     </button>
   </nav>
 
@@ -1041,11 +1234,124 @@
     </div>
   </div>
 
+  <!-- 手動補登 / 編輯歷史快照 Modal -->
+  <div id="snapshot-modal" class="modal-backdrop" onclick="if(event.target===this) closeSnapshotModal()">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="snap-modal-title">補登過去月底資產快照</h2>
+        <button class="close-btn" onclick="closeSnapshotModal()">✕</button>
+      </div>
+      <form onsubmit="submitSnapshotForm(event)">
+        <input type="hidden" id="snap-orig-date" />
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>快照日期</label>
+            <input type="date" id="snap-date" required />
+          </div>
+          <div class="form-group">
+            <label>當日美元匯率 (USD/TWD)</label>
+            <input type="number" step="0.001" id="snap-fx" inputmode="decimal" required oninput="updateSnapshotModalPreview()" />
+          </div>
+        </div>
+
+        <div class="preset-chips" id="snap-date-presets" style="margin-top:-4px;margin-bottom:11px;">
+          <button type="button" class="preset-chip" onclick="applySnapDatePreset(1)">上月底</button>
+          <button type="button" class="preset-chip" onclick="applySnapDatePreset(2)">前2月底</button>
+          <button type="button" class="preset-chip" onclick="applySnapDatePreset(3)">前3月底</button>
+          <button type="button" class="preset-chip" onclick="applySnapDatePreset(6)">前6月底</button>
+          <button type="button" class="preset-chip" onclick="applySnapDatePreset('YEAR_END')">去年底</button>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>🇹🇼 台幣現金總額 (TWD)</label>
+            <input type="number" step="1" id="snap-tw-cash" inputmode="decimal" value="0" oninput="updateSnapshotModalPreview()" />
+          </div>
+          <div class="form-group">
+            <label>🇺🇸 美金現金總額 (USD)</label>
+            <input type="number" step="0.01" id="snap-us-cash" inputmode="decimal" value="0" oninput="updateSnapshotModalPreview()" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>🇹🇼 台股投入總成本 (TWD)</label>
+            <input type="number" step="1" id="snap-tw-cost" inputmode="decimal" value="0" oninput="updateSnapshotModalPreview()" />
+          </div>
+          <div class="form-group">
+            <label>🇹🇼 台股持倉總市值 (TWD)</label>
+            <input type="number" step="1" id="snap-tw-val" inputmode="decimal" value="0" oninput="updateSnapshotModalPreview()" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>🇺🇸 美股投入總成本 (USD)</label>
+            <input type="number" step="0.01" id="snap-us-cost" inputmode="decimal" value="0" oninput="updateSnapshotModalPreview()" />
+          </div>
+          <div class="form-group">
+            <label>🇺🇸 美股持倉總市值 (USD)</label>
+            <input type="number" step="0.01" id="snap-us-val" inputmode="decimal" value="0" oninput="updateSnapshotModalPreview()" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>🇹🇼 台股累計已實現＋領息 (選填)</label>
+            <input type="number" step="1" id="snap-tw-extra" inputmode="decimal" value="0" oninput="updateSnapshotModalPreview()" />
+          </div>
+          <div class="form-group">
+            <label>🇺🇸 美股累計已實現＋領息 (選填)</label>
+            <input type="number" step="0.01" id="snap-us-extra" inputmode="decimal" value="0" oninput="updateSnapshotModalPreview()" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>備註（選填）</label>
+          <input type="text" id="snap-note" placeholder="例如：11月底對帳結算" />
+        </div>
+
+        <div class="calc-preview" id="snap-modal-preview">
+          <div class="calc-preview-row"><span>🇹🇼 台股未實現損益</span><span id="snap-prev-tw-pnl">NT$ 0</span></div>
+          <div class="calc-preview-row"><span>🇺🇸 美股未實現損益</span><span id="snap-prev-us-pnl">US$ 0.00</span></div>
+          <div class="calc-preview-row"><span>該日總資產淨值（折合台幣）</span><span id="snap-prev-networth">NT$ 0</span></div>
+        </div>
+
+        <div style="font-size:11px;color:#64748b;margin-bottom:10px;">
+          💡 補登歷史快照僅供「資產趨勢」繪圖與績效追蹤，不會改動你的帳戶目前餘額或交易明細。
+        </div>
+
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn" style="flex:1;justify-content:center;padding:11px;" onclick="closeSnapshotModal()">取消</button>
+          <button type="submit" id="snap-submit-btn" class="btn btn-primary" style="flex:2;justify-content:center;padding:11px;font-size:14px;">💾 儲存歷史快照</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script>
-    const APP_VERSION = "v2.3.0";
+    const APP_VERSION = "v2.4.0";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
-    const WORKER_TEMPLATE_CODE = `// 智慧記帳本 — 無狀態台股＋美股＋匯率報價轉發器 (Cloudflare Worker v2.0)
+    const WORKER_TEMPLATE_CODE = `/**
+ * 智慧記帳本 — 無狀態台股＋美股＋匯率報價轉發器 (Cloudflare Worker v2.2.0)
+ * -------------------------------------------------------------------------
+ * 針對「報價與券商 App 收盤價不一致」的關鍵修正：
+ * 1. 解決 openapi.twse.com.tw 延遲半天的問題：
+ *    改以「證交所主站 www.twse.com.tw (STOCK_DAY_ALL)」＋「證交所即時 MIS」為主力，
+ *    並以實際交易日期 (tradeDate: YYYYMMDD) 比對新舊，絕不讓過期 OpenAPI 覆蓋當日收盤價。
+ * 2. 修正盤後 MIS 無成交 (z="-") 誤取委買賣均價問題：
+ *    盤中 (09:00~13:35) 才允許以五檔買賣均價遞補；收盤後若 MIS 無成交價，
+ *    優先改取官方收盤表或 Yahoo Finance 正式收盤價，避免與券商 App 出現價差。
+ * 3. 回傳欄位全面附帶 tradeDate 與 source：
+ *    直接在瀏覽器開啟 Worker 網址即可一眼核對每檔報價的「資料日期」與「來源」。
+ * 4. 完整保留：千分位逗號安全解析、上櫃債券 ETF (如 00679B)、美股 BRK.B→BRK-B 轉換、
+ *    USD/TWD 雙重匯率備援、全管線並行與逾時防呆。
+ */
+
+const WORKER_VERSION = "2.2.0";
+
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
@@ -1053,104 +1359,637 @@ const CORS_HEADERS = {
   "Content-Type": "application/json; charset=utf-8",
   "Cache-Control": "no-store"
 };
+
+const MAX_TW_SYMBOLS = 40;
+const MAX_US_SYMBOLS = 30;
+const MIS_BATCH_SIZE = 20;
+
 function jsonResponse(data, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: CORS_HEADERS });
-}
-function getTaipeiTimeInfo() {
-  const twDate = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Taipei" }));
-  const day = twDate.getDay();
-  const hhmm = twDate.getHours() * 100 + twDate.getMinutes();
-  return { isTwLiveWindow: day >= 1 && day <= 5 && hhmm >= 855 && hhmm <= 1435 };
-}
-async function fetchTwMisQuotes(symbols) {
-  if (!symbols.length) return {};
-  const channels = [];
-  symbols.forEach(s => { const c = s.trim().toUpperCase(); if (c) channels.push(\`tse_\${c}.tw\`, \`otc_\${c}.tw\`); });
-  const url = \`https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=\${encodeURIComponent(channels.join("|"))}&json=1&delay=0\`;
-  const resp = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0", "Referer": "https://mis.twse.com.tw/stock/fibest.jsp" } });
-  if (!resp.ok) return {};
-  const data = await resp.json();
-  const res = {};
-  (data.msgArray || []).forEach(item => {
-    const code = (item.c || "").toUpperCase();
-    let price = parseFloat(item.z);
-    if (isNaN(price) || price <= 0) {
-      const b = parseFloat((item.b || "").split("_")[0]);
-      const a = parseFloat((item.a || "").split("_")[0]);
-      price = (!isNaN(b) && !isNaN(a) && b > 0 && a > 0) ? Number(((b + a) / 2).toFixed(2)) : parseFloat(item.y);
-    }
-    const prevClose = parseFloat(item.y) || price;
-    if (!isNaN(price) && price > 0) res[code] = { price, prevClose, name: item.n || code, source: "MIS" };
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: CORS_HEADERS
   });
-  return res;
 }
-async function fetchTwOfficialClose(symbols) {
-  if (!symbols.length) return {};
-  const set = new Set(symbols.map(s => s.trim().toUpperCase()));
-  const res = {};
+
+/**
+ * 安全數值解析：移除千分位逗號、空白與前導加號，避免 "1,055.00" 被 parseFloat 誤截斷為 1
+ */
+function parseNum(val) {
+  if (typeof val === "number") return Number.isFinite(val) ? val : NaN;
+  if (typeof val !== "string") return NaN;
+  const cleaned = val.trim().replace(/,/g, "").replace(/^\\+/, "");
+  if (!cleaned || cleaned === "-" || cleaned === "--" || /^X/i.test(cleaned)) return NaN;
+  const n = Number(cleaned);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+/**
+ * 將民國年或西元年日期統一正規化為 YYYYMMDD（例如 "1151214" / "115/12/14" / "20261214" → "20261214"）
+ */
+function normalizeTradeDate(raw) {
+  if (!raw) return "";
+  const digits = String(raw).replace(/\\D/g, "");
+  if (digits.length === 8 && (digits.startsWith("19") || digits.startsWith("20"))) {
+    return digits;
+  }
+  if (digits.length === 7) {
+    const rocYear = parseInt(digits.slice(0, 3), 10);
+    if (rocYear > 90 && rocYear < 250) {
+      return String(rocYear + 1911) + digits.slice(3);
+    }
+  }
+  return "";
+}
+
+/**
+ * 將 Unix 秒數轉換為指定時區偏移（預設 UTC+8 台北）之 YYYYMMDD
+ */
+function epochToDateStr(epochSec, tzOffsetHours = 8) {
+  const sec = Number(epochSec);
+  if (!Number.isFinite(sec) || sec <= 0) return "";
+  const d = new Date((sec + tzOffsetHours * 3600) * 1000);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  return \`\${y}\${m}\${day}\`;
+}
+
+/**
+ * 帶逾時中斷機制的 fetch
+ */
+async function fetchWithTimeout(url, options = {}, timeoutMs = 6500) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const r1 = await fetch("https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL");
-    if (r1.ok) (await r1.json()).forEach(r => {
-      const c = (r.Code || "").toUpperCase();
-      if (set.has(c)) {
-        const close = parseFloat(r.ClosingPrice);
-        if (!isNaN(close) && close > 0) res[c] = { price: close, prevClose: Number((close - (parseFloat(r.Change)||0)).toFixed(2)), name: r.Name || c, source: "TWSE" };
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * 取得台北時間（UTC+8，台灣全年無夏令時間）
+ */
+function getTaipeiTimeInfo() {
+  const twNow = new Date(Date.now() + 8 * 60 * 60 * 1000);
+  const day = twNow.getUTCDay(); // 0=日, 6=六
+  const hhmm = twNow.getUTCHours() * 100 + twNow.getUTCMinutes();
+  const y = twNow.getUTCFullYear();
+  const m = String(twNow.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(twNow.getUTCDate()).padStart(2, "0");
+  const todayYmd = \`\${y}\${m}\${d}\`;
+  const isWeekday = day >= 1 && day <= 5;
+  const isTwTradingHours = isWeekday && hhmm >= 900 && hhmm <= 1335;
+  return { isWeekday, hhmm, todayYmd, isTwTradingHours };
+}
+
+/**
+ * 清理並去重股號清單
+ */
+function parseSymbols(raw, regex, maxCount) {
+  if (!raw) return [];
+  const seen = new Set();
+  const list = [];
+  for (const part of raw.split(",")) {
+    const clean = part.trim().toUpperCase();
+    if (!clean || !regex.test(clean) || seen.has(clean)) continue;
+    seen.add(clean);
+    list.push(clean);
+    if (list.length >= maxCount) break;
+  }
+  return list;
+}
+
+/**
+ * 簡易並發控制執行器
+ */
+async function runWithConcurrency(items, limit, workerFn) {
+  const queue = items.slice();
+  const workers = Array.from({ length: Math.min(limit, queue.length) }, async () => {
+    while (queue.length > 0) {
+      const item = queue.shift();
+      await workerFn(item);
+    }
+  });
+  await Promise.all(workers);
+}
+
+/**
+ * 擷取五檔委買/委賣字串中的第一個有效正數價格
+ */
+function firstValidBookPrice(bookStr) {
+  if (!bookStr || typeof bookStr !== "string") return NaN;
+  for (const token of bookStr.split("_")) {
+    const p = parseNum(token);
+    if (p > 0) return p;
+  }
+  return NaN;
+}
+
+/**
+ * 依「交易日期最新」與「報價可靠度」合併兩份台股報價，確保舊資料絕不覆蓋新資料
+ */
+function mergeTwQuotes(baseMap, incomingMap) {
+  const out = { ...baseMap };
+  for (const [code, inc] of Object.entries(incomingMap || {})) {
+    if (!inc || !(inc.price > 0)) continue;
+    const cur = out[code];
+    if (!cur) {
+      out[code] = inc;
+      continue;
+    }
+    const curDate = cur.tradeDate || "";
+    const incDate = inc.tradeDate || "";
+    if (incDate > curDate) {
+      // 來源日期更新，直接替換
+      out[code] = inc;
+    } else if (incDate === curDate) {
+      // 同交易日：優先權高的（正式收盤價 / 真實成交價）取代估計價
+      const curPrio = cur._priority || 0;
+      const incPrio = inc._priority || 0;
+      if (incPrio > curPrio) {
+        out[code] = inc;
       }
-    });
-  } catch (e) {}
-  const missing = [...set].filter(c => !res[c]);
-  if (missing.length) {
+    }
+  }
+  return out;
+}
+
+/**
+ * 來源 A：證交所即時 MIS（盤中即時價；收盤後全晚保留當日最終成交價 z 與日期 d）
+ */
+async function fetchTwMisQuotes(symbols, isTwTradingHours) {
+  if (!symbols.length) return {};
+  const result = {};
+
+  for (let i = 0; i < symbols.length; i += MIS_BATCH_SIZE) {
+    const batch = symbols.slice(i, i + MIS_BATCH_SIZE);
+    const channels = [];
+    for (const sym of batch) {
+      channels.push(\`tse_\${sym}.tw\`, \`otc_\${sym}.tw\`);
+    }
+    const url = \`https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=\${encodeURIComponent(channels.join("|"))}&json=1&delay=0\`;
+
     try {
-      const r2 = await fetch("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes");
-      if (r2.ok) (await r2.json()).forEach(r => {
-        const c = (r.SecuritiesCompanyCode || "").toUpperCase();
-        if (set.has(c)) {
-          const close = parseFloat(r.Close);
-          if (!isNaN(close) && close > 0) res[c] = { price: close, prevClose: Number((close - (parseFloat(r.Change)||0)).toFixed(2)), name: r.CompanyName || c, source: "TPEX" };
+      const resp = await fetchWithTimeout(
+        url,
+        {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Referer": "https://mis.twse.com.tw/stock/fibest.jsp"
+          }
+        },
+        6000
+      );
+      if (!resp.ok) continue;
+      const data = await resp.json();
+      if (!Array.isArray(data?.msgArray)) continue;
+
+      for (const item of data.msgArray) {
+        const code = String(item?.c || "").trim().toUpperCase();
+        if (!code) continue;
+
+        const tradeDate = normalizeTradeDate(item.d);
+        const lastTrade = parseNum(item.z);
+        const bestBid = firstValidBookPrice(item.b);
+        const bestAsk = firstValidBookPrice(item.a);
+        const yClose = parseNum(item.y);
+
+        let price = NaN;
+        let priority = 0;
+        let quoteType = "LAST";
+
+        if (lastTrade > 0) {
+          price = lastTrade;
+          // 盤中 MIS 成交價最高優先；盤後 MIS 真實成交價次於官方收盤表但高於估計值
+          priority = isTwTradingHours ? 100 : 80;
+          quoteType = isTwTradingHours ? "LIVE_TRADE" : "MIS_CLOSE";
+        } else if (isTwTradingHours) {
+          // 僅在盤中允許以五檔委買賣價遞補（含漲跌停鎖死）
+          if (bestBid > 0 && bestAsk > 0) {
+            price = Number(((bestBid + bestAsk) / 2).toFixed(2));
+            priority = 60;
+            quoteType = "MID_BOOK";
+          } else if (bestBid > 0) {
+            price = bestBid;
+            priority = 60;
+            quoteType = "LIMIT_BID";
+          } else if (bestAsk > 0) {
+            price = bestAsk;
+            priority = 60;
+            quoteType = "LIMIT_ASK";
+          } else if (yClose > 0) {
+            price = yClose;
+            priority = 20;
+            quoteType = "PREV_CLOSE";
+          }
+        } else if (yClose > 0) {
+          // 盤後若 z 為 "-"（例如盤前重置或尾盤無撮合），標記極低優先度讓正式收盤源覆蓋
+          price = yClose;
+          priority = 10;
+          quoteType = "MIS_FALLBACK_Y";
         }
-      });
+
+        if (!(price > 0)) continue;
+        const prevClose = yClose > 0 ? yClose : price;
+
+        const candidate = {
+          price: Number(price.toFixed(2)),
+          prevClose: Number(prevClose.toFixed(2)),
+          name: String(item.n || code).trim(),
+          market: item.ex === "otc" ? "OTC" : "TSE",
+          tradeDate,
+          source: \`MIS:\${quoteType}\`,
+          _priority: priority
+        };
+
+        if (!result[code] || candidate._priority > result[code]._priority) {
+          result[code] = candidate;
+        }
+      }
     } catch (e) {}
   }
-  return res;
+
+  return result;
 }
-async function fetchYahooQuote(symbol) {
-  const clean = symbol.trim().toUpperCase();
-  for (const host of ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]) {
-    try {
-      const resp = await fetch(\`https://\${host}/v8/finance/chart/\${encodeURIComponent(clean)}?interval=1d&range=2d\`, { headers: { "User-Agent": "Mozilla/5.0" } });
-      if (!resp.ok) continue;
-      const meta = (await resp.json())?.chart?.result?.[0]?.meta;
-      if (meta && typeof meta.regularMarketPrice === "number") {
-        return {
-          price: Number(meta.regularMarketPrice.toFixed(4)),
-          prevClose: Number((meta.chartPreviousClose || meta.previousClose || meta.regularMarketPrice).toFixed(4)),
-          state: meta.marketState || "CLOSED"
-        };
+
+/**
+ * 來源 B：證交所主站 www.twse.com.tw 收盤行情（盤後即時更新，不像 openapi 主機慢半天）
+ */
+async function fetchTwseMainClose(symbols) {
+  if (!symbols.length) return {};
+  const targetSet = new Set(symbols);
+  const result = {};
+
+  try {
+    const resp = await fetchWithTimeout(
+      "https://www.twse.com.tw/exchangeReport/STOCK_DAY_ALL?response=json",
+      {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+          "Referer": "https://www.twse.com.tw/"
+        },
+        cf: { cacheTtl: 180, cacheEverything: true }
+      },
+      8000
+    );
+    if (!resp.ok) return {};
+    const json = await resp.json();
+    if (json?.stat !== "OK" || !Array.isArray(json?.data) || !Array.isArray(json?.fields)) {
+      return {};
+    }
+
+    const tradeDate = normalizeTradeDate(json.date);
+    const fields = json.fields;
+    const idxCode = fields.findIndex(f => String(f).includes("代號"));
+    const idxName = fields.findIndex(f => String(f).includes("名稱"));
+    const idxClose = fields.findIndex(f => String(f).includes("收盤價"));
+    const idxChange = fields.findIndex(f => String(f).includes("漲跌價差"));
+
+    if (idxCode < 0 || idxClose < 0) return {};
+
+    for (const row of json.data) {
+      const code = String(row[idxCode] || "").trim().toUpperCase();
+      if (!targetSet.has(code)) continue;
+      const close = parseNum(row[idxClose]);
+      if (!(close > 0)) continue;
+      const change = idxChange >= 0 ? parseNum(row[idxChange]) : NaN;
+      const prevClose = Number.isFinite(change) ? Math.max(0, close - change) : close;
+      result[code] = {
+        price: Number(close.toFixed(2)),
+        prevClose: Number(prevClose.toFixed(2)),
+        name: idxName >= 0 ? String(row[idxName] || code).trim() : code,
+        market: "TSE",
+        tradeDate,
+        source: "TWSE_WWW",
+        _priority: 95
+      };
+    }
+  } catch (e) {}
+
+  return result;
+}
+
+/**
+ * 來源 C：TWSE / TPEx OpenAPI（主要用於補齊上櫃股票／債券 ETF，並帶入實際 Date 供日期比對）
+ */
+async function fetchTwOpenApiClose(symbols) {
+  if (!symbols.length) return {};
+  const targetSet = new Set(symbols);
+  const result = {};
+
+  // C1. 上櫃股票與債券 ETF（如 00679B、00687B、00937B）
+  try {
+    const tpexResp = await fetchWithTimeout(
+      "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes",
+      {
+        headers: { "User-Agent": "Mozilla/5.0" },
+        cf: { cacheTtl: 180, cacheEverything: true }
+      },
+      8000
+    );
+    if (tpexResp.ok) {
+      const rows = await tpexResp.json();
+      if (Array.isArray(rows)) {
+        for (const r of rows) {
+          const code = String(r?.SecuritiesCompanyCode || "").trim().toUpperCase();
+          if (!targetSet.has(code)) continue;
+          const close = parseNum(r.Close);
+          const change = parseNum(r.Change);
+          if (close > 0) {
+            const prevClose = Number.isFinite(change) ? Math.max(0, close - change) : close;
+            result[code] = {
+              price: Number(close.toFixed(2)),
+              prevClose: Number(prevClose.toFixed(2)),
+              name: String(r.CompanyName || code).trim(),
+              market: "OTC",
+              tradeDate: normalizeTradeDate(r.Date),
+              source: "TPEX_OPENAPI",
+              _priority: 90
+            };
+          }
+        }
       }
+    }
+  } catch (e) {}
+
+  // C2. 上市 OpenAPI（僅作備援，若日期落後半天會自動被 www.twse.com.tw 或 MIS 蓋過）
+  const stillMissing = [...targetSet].filter(c => !result[c]);
+  if (stillMissing.length > 0) {
+    try {
+      const twseResp = await fetchWithTimeout(
+        "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
+        {
+          headers: { "User-Agent": "Mozilla/5.0" },
+          cf: { cacheTtl: 180, cacheEverything: true }
+        },
+        8000
+      );
+      if (twseResp.ok) {
+        const rows = await twseResp.json();
+        if (Array.isArray(rows)) {
+          for (const r of rows) {
+            const code = String(r?.Code || "").trim().toUpperCase();
+            if (!targetSet.has(code) || result[code]) continue;
+            const close = parseNum(r.ClosingPrice);
+            const change = parseNum(r.Change);
+            if (close > 0) {
+              const prevClose = Number.isFinite(change) ? Math.max(0, close - change) : close;
+              result[code] = {
+                price: Number(close.toFixed(2)),
+                prevClose: Number(prevClose.toFixed(2)),
+                name: String(r.Name || code).trim(),
+                market: "TSE",
+                tradeDate: normalizeTradeDate(r.Date),
+                source: "TWSE_OPENAPI",
+                _priority: 70
+              };
+            }
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  return result;
+}
+
+/**
+ * Yahoo Finance Chart API（通用於美股、台股終極備援與 TWD=X 匯率）
+ */
+async function fetchYahooQuote(yahooSymbol, cacheTtl = 20, tzOffsetHours = -5) {
+  const endpoints = [
+    \`https://query1.finance.yahoo.com/v8/finance/chart/\${encodeURIComponent(yahooSymbol)}?interval=1d&range=2d\`,
+    \`https://query2.finance.yahoo.com/v8/finance/chart/\${encodeURIComponent(yahooSymbol)}?interval=1d&range=2d\`
+  ];
+
+  for (const url of endpoints) {
+    try {
+      const resp = await fetchWithTimeout(
+        url,
+        {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            "Accept": "application/json"
+          },
+          cf: { cacheTtl, cacheEverything: true }
+        },
+        6000
+      );
+      if (!resp.ok) continue;
+      const data = await resp.json();
+      const meta = data?.chart?.result?.[0]?.meta;
+      if (!meta) continue;
+
+      const rawPrice = parseNum(meta.regularMarketPrice ?? meta.previousClose ?? meta.chartPreviousClose);
+      if (!(rawPrice > 0)) continue;
+      const rawPrev = parseNum(meta.chartPreviousClose ?? meta.previousClose);
+      const tradeDate = epochToDateStr(meta.regularMarketTime, tzOffsetHours);
+
+      return {
+        price: Number(rawPrice.toFixed(4)),
+        prevClose: Number((rawPrev > 0 ? rawPrev : rawPrice).toFixed(4)),
+        name: meta.shortName || meta.symbol || yahooSymbol,
+        state: meta.marketState || "CLOSED",
+        tradeDate,
+        currency: meta.currency || "USD"
+      };
     } catch (e) {}
   }
   return null;
 }
+
+/**
+ * 台股終極備援（Yahoo Finance .TW / .TWO，包含實際台北交易日）
+ */
+async function fetchTwYahooFallback(symbols) {
+  if (!symbols.length) return {};
+  const res = {};
+  await runWithConcurrency(symbols, 4, async sym => {
+    let q = await fetchYahooQuote(\`\${sym}.TW\`, 60, 8);
+    let market = "TSE";
+    if (!q) {
+      q = await fetchYahooQuote(\`\${sym}.TWO\`, 60, 8);
+      market = "OTC";
+    }
+    if (q && q.price > 0) {
+      res[sym] = {
+        price: Number(q.price.toFixed(2)),
+        prevClose: Number(q.prevClose.toFixed(2)),
+        name: sym,
+        market,
+        tradeDate: q.tradeDate || "",
+        source: "YAHOO_TW",
+        _priority: 65
+      };
+    }
+  });
+  return res;
+}
+
+/**
+ * 台股整合管線：以「交易日期最新」為最高準則，絕不回傳落後半天的舊收盤價
+ */
+async function fetchTaiwanPipeline(twSymbols, timeInfo) {
+  if (!twSymbols.length) return {};
+  const { isTwTradingHours, isWeekday, hhmm, todayYmd } = timeInfo;
+
+  let merged = {};
+
+  if (isTwTradingHours) {
+    // 盤中 (09:00~13:35)：優先即時 MIS，漏掉的才查收盤表
+    merged = await fetchTwMisQuotes(twSymbols, true);
+    const missing = twSymbols.filter(s => !merged[s]);
+    if (missing.length > 0) {
+      const [wwwClose, openApiClose] = await Promise.all([
+        fetchTwseMainClose(missing),
+        fetchTwOpenApiClose(missing)
+      ]);
+      merged = mergeTwQuotes(merged, wwwClose);
+      merged = mergeTwQuotes(merged, openApiClose);
+    }
+  } else {
+    // 非盤中（含平日盤後 13:35~23:59 與週末）：
+    // 同時查 MIS、證交所主站 www.twse.com.tw 與 TPEx/TWSE OpenAPI，依 tradeDate 擇優合併！
+    const [misRes, wwwRes, openApiRes] = await Promise.all([
+      fetchTwMisQuotes(twSymbols, false),
+      fetchTwseMainClose(twSymbols),
+      fetchTwOpenApiClose(twSymbols)
+    ]);
+    merged = mergeTwQuotes(merged, openApiRes);
+    merged = mergeTwQuotes(merged, misRes);
+    merged = mergeTwQuotes(merged, wwwRes);
+  }
+
+  // 若有標的缺失、或平日 13:35 後該檔仍停留在舊日期／僅剩低優先度昨收，啟動 Yahoo 台股備援比對
+  const needYahoo = twSymbols.filter(s => {
+    const q = merged[s];
+    if (!q) return true;
+    if (q._priority <= 20) return true;
+    if (isWeekday && hhmm >= 1340 && q.tradeDate && q.tradeDate < todayYmd) return true;
+    return false;
+  });
+
+  if (needYahoo.length > 0) {
+    const yahooRes = await fetchTwYahooFallback(needYahoo);
+    merged = mergeTwQuotes(merged, yahooRes);
+  }
+
+  // 清除內部優先度欄位
+  for (const code of Object.keys(merged)) {
+    delete merged[code]._priority;
+  }
+  return merged;
+}
+
+/**
+ * 美股抓取管線（自動轉換 BRK.B → BRK-B，並附帶交易日期與市場狀態）
+ */
+async function fetchUsPipeline(usSymbols) {
+  if (!usSymbols.length) return {};
+  const usQuotes = {};
+
+  await runWithConcurrency(usSymbols, 6, async origSym => {
+    const yahooSym = origSym.replace(/\\./g, "-");
+    const q = await fetchYahooQuote(yahooSym, 20, -5);
+    if (q) {
+      usQuotes[origSym] = {
+        price: q.price,
+        prevClose: q.prevClose,
+        state: q.state,
+        tradeDate: q.tradeDate,
+        currency: q.currency,
+        source: "YAHOO"
+      };
+    }
+  });
+
+  return usQuotes;
+}
+
+/**
+ * USD/TWD 匯率抓取（主源 Yahoo TWD=X，備援 open.er-api.com）
+ */
+async function fetchUsdTwdRate() {
+  const yahooFx = await fetchYahooQuote("TWD=X", 60, 8);
+  if (yahooFx && yahooFx.price > 20 && yahooFx.price < 50) {
+    return { rate: Number(yahooFx.price.toFixed(3)), source: "YAHOO" };
+  }
+
+  try {
+    const resp = await fetchWithTimeout(
+      "https://open.er-api.com/v6/latest/USD",
+      {
+        headers: { "User-Agent": "Mozilla/5.0" },
+        cf: { cacheTtl: 900, cacheEverything: true }
+      },
+      6000
+    );
+    if (resp.ok) {
+      const data = await resp.json();
+      const twd = parseNum(data?.rates?.TWD);
+      if (twd > 20 && twd < 50) {
+        return { rate: Number(twd.toFixed(3)), source: "OPEN_ER_API" };
+      }
+    }
+  } catch (e) {}
+
+  return null;
+}
+
 export default {
   async fetch(request) {
-    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS_HEADERS });
-    const url = new URL(request.url);
-    const twSymbols = (url.searchParams.get("tw") || url.searchParams.get("symbols") || "").split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
-    const usSymbols = (url.searchParams.get("us") || "").split(",").map(s => s.trim().toUpperCase()).filter(Boolean);
-    const wantFx = url.searchParams.get("fx") !== "0";
-    const { isTwLiveWindow } = getTaipeiTimeInfo();
-    let tw = {};
-    if (twSymbols.length) {
-      tw = isTwLiveWindow ? await fetchTwMisQuotes(twSymbols) : await fetchTwOfficialClose(twSymbols);
-      const miss = twSymbols.filter(s => !tw[s]);
-      if (miss.length) tw = { ...(isTwLiveWindow ? await fetchTwOfficialClose(miss) : await fetchTwMisQuotes(miss)), ...tw };
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
-    const us = {};
-    let usdTwd = null;
-    const tasks = usSymbols.map(async sym => { const q = await fetchYahooQuote(sym); if (q) us[sym] = q; });
-    if (wantFx) tasks.push((async () => { const fx = await fetchYahooQuote("TWD=X"); if (fx && fx.price > 20 && fx.price < 50) usdTwd = Number(fx.price.toFixed(3)); })());
-    await Promise.all(tasks);
-    return jsonResponse({ ok: true, twMarketStatus: isTwLiveWindow ? "LIVE" : "CLOSED", tw, us, fx: usdTwd ? { USD_TWD: usdTwd } : {}, timestamp: new Date().toISOString() });
+    if (request.method !== "GET") {
+      return jsonResponse({ ok: false, error: "Method Not Allowed" }, 405);
+    }
+
+    try {
+      const url = new URL(request.url);
+      const twParam = url.searchParams.get("tw") || url.searchParams.get("symbols") || "";
+      const usParam = url.searchParams.get("us") || "";
+      const wantFx = url.searchParams.get("fx") !== "0";
+
+      const twSymbols = parseSymbols(twParam, /^[0-9A-Z]{4,8}$/, MAX_TW_SYMBOLS);
+      const usSymbols = parseSymbols(usParam, /^[A-Z0-9.\\-^=]{1,12}$/, MAX_US_SYMBOLS);
+
+      const timeInfo = getTaipeiTimeInfo();
+
+      if (!twSymbols.length && !usSymbols.length && !wantFx) {
+        return jsonResponse({
+          ok: true,
+          service: "智慧記帳本無狀態報價轉發器",
+          version: WORKER_VERSION,
+          twMarketStatus: timeInfo.isTwTradingHours ? "LIVE" : "CLOSED",
+          todayTaipei: timeInfo.todayYmd,
+          timestamp: new Date().toISOString()
+        });
+      }
+
+      const [twQuotes, usQuotes, fxResult] = await Promise.all([
+        fetchTaiwanPipeline(twSymbols, timeInfo),
+        fetchUsPipeline(usSymbols),
+        wantFx ? fetchUsdTwdRate() : Promise.resolve(null)
+      ]);
+
+      return jsonResponse({
+        ok: true,
+        version: WORKER_VERSION,
+        twMarketStatus: timeInfo.isTwTradingHours ? "LIVE" : "CLOSED",
+        todayTaipei: timeInfo.todayYmd,
+        tw: twQuotes,
+        us: usQuotes,
+        fx: fxResult ? { USD_TWD: fxResult.rate, source: fxResult.source } : {},
+        timestamp: new Date().toISOString()
+      });
+    } catch (err) {
+      return jsonResponse(
+        { ok: false, error: "Internal proxy error", version: WORKER_VERSION },
+        500
+      );
+    }
   }
 };`;
 
@@ -1191,6 +2030,7 @@ export default {
       cashTransactions: [],
       stockTrades: [],
       stockQuotes: {},
+      assetSnapshots: [],
       settings: {
         twFeeDiscount: 0.28,
         twMinFeeBoard: 20,
@@ -1212,6 +2052,10 @@ export default {
     let currentEntryTab = "EXPENSE";
     let currentFormStockMarket = "TW";
     let editingEntry = null; // null（新增模式）或 { store: "cash_transactions" | "stock_trades", id: string }
+    let currentTrendMetric = "NET_WORTH";      // NET_WORTH | TW_STOCK | US_STOCK
+    let currentTrendStockMode = "VALUE_COST";  // VALUE_COST | TOTAL_RETURN
+    let currentTrendRange = "ALL";             // 30D | 90D | YTD | ALL
+    let selectedTrendDate = null;
     let syncCooldownTimer = null;
 
     const EXPENSE_CATEGORIES = ["餐飲美食", "交通通勤", "日常採買", "居家帳單", "娛樂休閒", "醫療保健", "服飾美容", "其他支出"];
@@ -1265,7 +2109,7 @@ export default {
     // IndexedDB 初始化
     function openDatabase() {
       return new Promise((resolve, reject) => {
-        const req = indexedDB.open("SmartLedgerDB_v2", 1);
+        const req = indexedDB.open("SmartLedgerDB_v2", 2);
         req.onupgradeneeded = (e) => {
           const idb = e.target.result;
           if (!idb.objectStoreNames.contains("accounts")) idb.createObjectStore("accounts", { keyPath: "id" });
@@ -1273,6 +2117,7 @@ export default {
           if (!idb.objectStoreNames.contains("stock_trades")) idb.createObjectStore("stock_trades", { keyPath: "id" });
           if (!idb.objectStoreNames.contains("stock_quotes")) idb.createObjectStore("stock_quotes", { keyPath: "key" });
           if (!idb.objectStoreNames.contains("settings")) idb.createObjectStore("settings", { keyPath: "key" });
+          if (!idb.objectStoreNames.contains("asset_snapshots")) idb.createObjectStore("asset_snapshots", { keyPath: "date" });
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
@@ -1345,10 +2190,36 @@ export default {
         { key: "US_VOO", market: "US", symbol: "VOO", name: "Vanguard S&P 500 ETF", currentPrice: 552.40, prevClose: 549.80, updatedAt: t },
         { key: "US_NVDA", market: "US", symbol: "NVDA", name: "NVIDIA Corp.", currentPrice: 139.20, prevClose: 137.50, updatedAt: t }
       ];
+      const demoMonthEnd = (monthsBack) => {
+        const now = new Date();
+        const d = new Date(now.getFullYear(), now.getMonth() - monthsBack + 1, 0);
+        return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      };
+      const demoSnapshots = [
+        {
+          date: demoMonthEnd(3), usdTwdRate: 32.10, twCash: 108000, usCashUsd: 2600,
+          twStockCost: 96000, twStockValue: 97200, twUnrealizedPnl: 1200, twRealizedPnl: 0, twDividends: 0,
+          usStockCostUsd: 1640, usStockValueUsd: 1685, usUnrealizedPnlUsd: 45, usRealizedPnlUsd: 0, usDividendsUsd: 0,
+          netWorthTwd: Math.round(108000 + 97200 + (2600 + 1685) * 32.10), source: "MANUAL", note: "範例歷史月底快照"
+        },
+        {
+          date: demoMonthEnd(2), usdTwdRate: 32.30, twCash: 121000, usCashUsd: 2800,
+          twStockCost: 112000, twStockValue: 115400, twUnrealizedPnl: 3400, twRealizedPnl: 0, twDividends: 0,
+          usStockCostUsd: 1950, usStockValueUsd: 2045, usUnrealizedPnlUsd: 95, usRealizedPnlUsd: 0, usDividendsUsd: 0,
+          netWorthTwd: Math.round(121000 + 115400 + (2800 + 2045) * 32.30), source: "MANUAL", note: "範例歷史月底快照"
+        },
+        {
+          date: demoMonthEnd(1), usdTwdRate: 32.40, twCash: 132000, usCashUsd: 2950,
+          twStockCost: 126108, twStockValue: 127200, twUnrealizedPnl: 1092, twRealizedPnl: 0, twDividends: 0,
+          usStockCostUsd: 2310.77, usStockValueUsd: 2340, usUnrealizedPnlUsd: 29.23, usRealizedPnlUsd: 0, usDividendsUsd: 0,
+          netWorthTwd: Math.round(132000 + 127200 + (2950 + 2340) * 32.40), source: "MANUAL", note: "範例歷史月底快照"
+        }
+      ];
       for (const a of demoAccounts) await idbPut("accounts", a);
       for (const c of demoCash) await idbPut("cash_transactions", c);
       for (const tr of demoTrades) await idbPut("stock_trades", tr);
       for (const q of demoQuotes) await idbPut("stock_quotes", q);
+      for (const s of demoSnapshots) await idbPut("asset_snapshots", s);
     }
 
     async function loadAllState() {
@@ -1365,6 +2236,10 @@ export default {
       quotesArr.forEach(q => { state.stockQuotes[q.key] = q; });
       const settingsArr = await idbGetAll("settings");
       settingsArr.forEach(s => { state.settings[s.key] = s.value; });
+      const snapsArr = await idbGetAll("asset_snapshots");
+      state.assetSnapshots = snapsArr
+        .filter(s => s && s.date)
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
     }
 
     // 計算各帳戶即時餘額（連動日常收支、跨幣別轉帳、台美股交割）
@@ -1410,7 +2285,7 @@ export default {
     }
 
     // 計算指定市場（TW 或 US）持股部位（移動加權平均法；同日交易優先序：買進/配股 → 賣出/配息）
-    function computeHoldings(market) {
+    function computeHoldings(market, includeClosed = false) {
       const typeOrder = { BUY: 1, STOCK_DIVIDEND: 2, SELL: 3, CASH_DIVIDEND: 4 };
       const trades = state.stockTrades
         .filter(t => (t.market || "TW") === market)
@@ -1493,7 +2368,7 @@ export default {
           totalReturn
         });
       }
-      return holdings.filter(h => h.shares > 0.00001);
+      return includeClosed ? holdings : holdings.filter(h => h.shares > 0.00001);
     }
 
     // 渲染總覽頁
@@ -1893,6 +2768,7 @@ export default {
       const updated = { ...prev, currentPrice: val, updatedAt: todayStr() };
       state.stockQuotes[key] = updated;
       await idbPut("stock_quotes", updated);
+      await syncTodayAutoSnapshot(false);
       refreshAllViews();
       showToast(`已更新 ${symbol} 現價為 ${val}`);
     }
@@ -1990,6 +2866,7 @@ export default {
         await idbPut("settings", { key: "quoteUpdatedAt", value: state.settings.quoteUpdatedAt });
 
         succeeded = true;
+        await syncTodayAutoSnapshot(false);
         refreshAllViews();
         showToast(count > 0
           ? `同步成功！更新 ${count} 檔報價與匯率 (${state.settings.usdTwdRate})`
@@ -2042,6 +2919,7 @@ export default {
       await idbPut("settings", { key: "usdTwdRate", value: state.settings.usdTwdRate });
       await idbPut("settings", { key: "quoteStatus", value: "LIVE" });
       await idbPut("settings", { key: "quoteUpdatedAt", value: state.settings.quoteUpdatedAt });
+      await syncTodayAutoSnapshot(false);
       refreshAllViews();
       showToast(`已模擬更新台美股報價與匯率 (${state.settings.usdTwdRate})`);
     }
@@ -2077,6 +2955,7 @@ export default {
         }
       }
       closeBatchModal();
+      await syncTodayAutoSnapshot(false);
       refreshAllViews();
       showToast(updatedCount > 0 ? `已自動更新 ${updatedCount} 檔標的價格` : "未比對到符合的庫存代號與價格");
     }
@@ -2129,6 +3008,7 @@ export default {
         state.stockTrades = state.stockTrades.filter(x => x.id !== id);
       }
       if (closeDetail) document.getElementById("detail-modal").classList.remove("open");
+      await syncTodayAutoSnapshot(false);
       refreshAllViews();
       showToast("已刪除紀錄並重算帳務");
     }
@@ -2473,6 +3353,7 @@ export default {
 
       resetEntryFormFields();
       closeEntryModal();
+      await syncTodayAutoSnapshot(false);
       refreshAllViews();
       showToast(isEdit ? "已更新交易紀錄並重算餘額！" : "已儲存紀錄！");
     }
@@ -2680,6 +3561,7 @@ export default {
       resetEntryFormFields();
       closeEntryModal();
       setPortfolioMarket(mkt);
+      await syncTodayAutoSnapshot(false);
       refreshAllViews();
       showToast(isEdit
         ? `已更新${mkt === "US" ? "複委託美股" : "台股"}紀錄並重算庫存與交割餘額！`
@@ -2854,6 +3736,7 @@ export default {
 
       await idbPut("accounts", acc);
       closeEditAccountModal();
+      await syncTodayAutoSnapshot(false);
       refreshAllViews();
       showToast(`已更新帳戶「${newName}」與餘額`);
     }
@@ -2878,6 +3761,7 @@ export default {
 
       await idbDelete("accounts", accId);
       state.accounts = state.accounts.filter(a => a.id !== accId);
+      await syncTodayAutoSnapshot(false);
       refreshAllViews();
       showToast(`已刪除帳戶「${acc.name}」`);
     }
@@ -2914,6 +3798,7 @@ export default {
       for (const k of ["usFeeRate", "usMinFee", "usSecFeeRate", "usDivTaxRate", "twFeeDiscount", "usdTwdRate"]) {
         await idbPut("settings", { key: k, value: state.settings[k] });
       }
+      await syncTodayAutoSnapshot(false);
       refreshAllViews();
       showToast("已儲存台北富邦費率與匯率設定");
     }
@@ -2926,6 +3811,7 @@ export default {
       if (isNaN(num) || num <= 0) { showToast("請輸入有效匯率"); return; }
       state.settings.usdTwdRate = num;
       await idbPut("settings", { key: "usdTwdRate", value: num });
+      await syncTodayAutoSnapshot(false);
       refreshAllViews();
       showToast(`已更新匯率為 1 USD = ${num} TWD`);
     }
@@ -2940,6 +3826,7 @@ export default {
       await idbPut("accounts", acc);
       document.getElementById("new-acc-name").value = "";
       document.getElementById("new-acc-bal").value = "0";
+      await syncTodayAutoSnapshot(false);
       refreshAllViews();
       showToast(`已新增帳戶「${name} (${currency})」`);
     }
@@ -2994,6 +3881,7 @@ export default {
           cashTransactions: state.cashTransactions,
           stockTrades: state.stockTrades,
           stockQuotes: Object.values(state.stockQuotes),
+          assetSnapshots: state.assetSnapshots,
           settings: state.settings
         }
       };
@@ -3039,24 +3927,48 @@ export default {
           const key = q.key || `${mkt}_${sym}`;
           return { ...q, market: mkt, symbol: sym || key.split("_").slice(1).join("_"), key };
         });
+        const normSnapshots = (Array.isArray(d.assetSnapshots) ? d.assetSnapshots : [])
+          .filter(s => s && typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date))
+          .map(s => ({
+            ...s,
+            usdTwdRate: Number(s.usdTwdRate) || 32.45,
+            twCash: Number(s.twCash) || 0,
+            usCashUsd: Number(s.usCashUsd) || 0,
+            twStockCost: Number(s.twStockCost) || 0,
+            twStockValue: Number(s.twStockValue) || 0,
+            twUnrealizedPnl: Number(s.twUnrealizedPnl ?? ((Number(s.twStockValue) || 0) - (Number(s.twStockCost) || 0))) || 0,
+            twRealizedPnl: Number(s.twRealizedPnl) || 0,
+            twDividends: Number(s.twDividends) || 0,
+            usStockCostUsd: Number(s.usStockCostUsd) || 0,
+            usStockValueUsd: Number(s.usStockValueUsd) || 0,
+            usUnrealizedPnlUsd: Number(s.usUnrealizedPnlUsd ?? ((Number(s.usStockValueUsd) || 0) - (Number(s.usStockCostUsd) || 0))) || 0,
+            usRealizedPnlUsd: Number(s.usRealizedPnlUsd) || 0,
+            usDividendsUsd: Number(s.usDividendsUsd) || 0,
+            netWorthTwd: Number(s.netWorthTwd) || 0,
+            source: s.source === "MANUAL" ? "MANUAL" : "AUTO",
+            note: String(s.note || "")
+          }));
 
         await new Promise((resolve, reject) => {
-          const tx = db.transaction(["accounts", "cash_transactions", "stock_trades", "stock_quotes", "settings"], "readwrite");
+          const tx = db.transaction(["accounts", "cash_transactions", "stock_trades", "stock_quotes", "asset_snapshots", "settings"], "readwrite");
           const sAcc = tx.objectStore("accounts");
           const sCash = tx.objectStore("cash_transactions");
           const sTrade = tx.objectStore("stock_trades");
           const sQuote = tx.objectStore("stock_quotes");
+          const sSnap = tx.objectStore("asset_snapshots");
           const sSet = tx.objectStore("settings");
 
           sAcc.clear();
           sCash.clear();
           sTrade.clear();
           sQuote.clear();
+          sSnap.clear();
 
           normAccounts.forEach(a => sAcc.put(a));
           normCash.forEach(c => sCash.put(c));
           normTrades.forEach(t => sTrade.put(t));
           normQuotes.forEach(q => sQuote.put(q));
+          normSnapshots.forEach(s => sSnap.put(s));
 
           if (d.settings && typeof d.settings === "object") {
             sSet.clear();
@@ -3069,6 +3981,7 @@ export default {
         });
 
         await loadAllState();
+        await syncTodayAutoSnapshot(false);
         refreshAllViews();
         showToast("已成功還原 JSON 備份資料！");
       } catch (err) {
@@ -3101,10 +4014,786 @@ export default {
       await idbClear("cash_transactions");
       await idbClear("stock_trades");
       await idbClear("stock_quotes");
+      await idbClear("asset_snapshots");
       await seedInitialData();
       await loadAllState();
+      await syncTodayAutoSnapshot(false);
       refreshAllViews();
       showToast("已重置為範例資料");
+    }
+
+    // =========================================================
+    // 資產趨勢與歷史快照引擎 (v2.4.0)
+    // =========================================================
+    function buildLiveSnapshot(dateStr = todayStr(), source = "AUTO", note = "") {
+      const fx = Number(state.settings.usdTwdRate) || 32.45;
+      const balMap = computeAccountBalances();
+      let twCash = 0;
+      let usCashUsd = 0;
+      state.accounts.forEach(acc => {
+        const bal = balMap[acc.id] || 0;
+        if ((acc.currency || "TWD") === "USD") usCashUsd += bal;
+        else twCash += bal;
+      });
+
+      const twAll = computeHoldings("TW", true);
+      const usAll = computeHoldings("US", true);
+
+      const twStockCost = twAll.reduce((s, h) => s + (h.shares > 0.00001 ? h.totalCost : 0), 0);
+      const twStockValue = twAll.reduce((s, h) => s + (h.shares > 0.00001 ? h.marketValue : 0), 0);
+      const twUnrealizedPnl = twStockValue - twStockCost;
+      const twRealizedPnl = twAll.reduce((s, h) => s + (Number(h.realizedPnl) || 0), 0);
+      const twDividends = twAll.reduce((s, h) => s + (Number(h.totalDividends) || 0), 0);
+
+      const usStockCostUsd = usAll.reduce((s, h) => s + (h.shares > 0.00001 ? h.totalCost : 0), 0);
+      const usStockValueUsd = usAll.reduce((s, h) => s + (h.shares > 0.00001 ? h.marketValue : 0), 0);
+      const usUnrealizedPnlUsd = usStockValueUsd - usStockCostUsd;
+      const usRealizedPnlUsd = usAll.reduce((s, h) => s + (Number(h.realizedPnl) || 0), 0);
+      const usDividendsUsd = usAll.reduce((s, h) => s + (Number(h.totalDividends) || 0), 0);
+
+      const netWorthTwd = twCash + twStockValue + (usCashUsd + usStockValueUsd) * fx;
+
+      return {
+        date: dateStr,
+        usdTwdRate: Number(fx.toFixed(3)),
+        twCash: Number(twCash.toFixed(2)),
+        usCashUsd: Number(usCashUsd.toFixed(2)),
+        twStockCost: Number(twStockCost.toFixed(2)),
+        twStockValue: Number(twStockValue.toFixed(2)),
+        twUnrealizedPnl: Number(twUnrealizedPnl.toFixed(2)),
+        twRealizedPnl: Number(twRealizedPnl.toFixed(2)),
+        twDividends: Number(twDividends.toFixed(2)),
+        usStockCostUsd: Number(usStockCostUsd.toFixed(2)),
+        usStockValueUsd: Number(usStockValueUsd.toFixed(2)),
+        usUnrealizedPnlUsd: Number(usUnrealizedPnlUsd.toFixed(2)),
+        usRealizedPnlUsd: Number(usRealizedPnlUsd.toFixed(2)),
+        usDividendsUsd: Number(usDividendsUsd.toFixed(2)),
+        netWorthTwd: Number(netWorthTwd.toFixed(2)),
+        source,
+        note
+      };
+    }
+
+    function upsertSnapshotInMemory(snap) {
+      const idx = state.assetSnapshots.findIndex(s => s.date === snap.date);
+      if (idx >= 0) state.assetSnapshots[idx] = snap;
+      else state.assetSnapshots.push(snap);
+      state.assetSnapshots.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    }
+
+    async function syncTodayAutoSnapshot(force = false) {
+      const today = todayStr();
+      const existing = state.assetSnapshots.find(s => s.date === today);
+      // 若使用者針對今天手動編輯過快照，平時不自動覆蓋；只有手動點「更新今日快照」(force=true) 才覆蓋
+      if (existing && existing.source === "MANUAL" && !force) return;
+      const snap = buildLiveSnapshot(today, "AUTO", existing && existing.note ? existing.note : "");
+      upsertSnapshotInMemory(snap);
+      await idbPut("asset_snapshots", snap);
+    }
+
+    async function manualUpdateTodaySnapshot() {
+      await syncTodayAutoSnapshot(true);
+      selectedTrendDate = todayStr();
+      renderTrends();
+      showToast(`已依目前最新帳務更新今日（${todayStr()}）快照`);
+    }
+
+    function setTrendMetric(metric) {
+      currentTrendMetric = metric;
+      ["NET_WORTH", "TW_STOCK", "US_STOCK"].forEach(m => {
+        const el = document.getElementById(`trend-mkt-${m}`);
+        if (el) el.classList.toggle("active", m === metric);
+      });
+      const subEl = document.getElementById("trend-stock-subtoggle");
+      if (subEl) subEl.style.display = metric === "NET_WORTH" ? "none" : "grid";
+      renderTrends();
+    }
+
+    function setTrendStockMode(mode) {
+      currentTrendStockMode = mode;
+      ["VALUE_COST", "TOTAL_RETURN"].forEach(m => {
+        const el = document.getElementById(`trend-sub-${m}`);
+        if (el) el.classList.toggle("active", m === mode);
+      });
+      renderTrends();
+    }
+
+    function setTrendRange(range, btn) {
+      currentTrendRange = range;
+      document.querySelectorAll("[data-trange]").forEach(p => p.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      selectedTrendDate = null;
+      renderTrends();
+    }
+
+    function getFilteredSnapshots() {
+      const sorted = state.assetSnapshots.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      if (!sorted.length || currentTrendRange === "ALL") return sorted;
+
+      const now = new Date();
+      let cutoffStr = "";
+      if (currentTrendRange === "30D" || currentTrendRange === "90D") {
+        const days = currentTrendRange === "30D" ? 30 : 90;
+        const cut = new Date(now.getFullYear(), now.getMonth(), now.getDate() - days);
+        cutoffStr = cut.getFullYear() + "-" + String(cut.getMonth() + 1).padStart(2, "0") + "-" + String(cut.getDate()).padStart(2, "0");
+      } else if (currentTrendRange === "YTD") {
+        cutoffStr = `${now.getFullYear()}-01-01`;
+      }
+      const filtered = sorted.filter(s => s.date >= cutoffStr);
+      return filtered.length ? filtered : sorted.slice(-1);
+    }
+
+    function getSnapMetricValues(snap) {
+      if (currentTrendMetric === "NET_WORTH") {
+        return { primary: Number(snap.netWorthTwd) || 0, secondary: null };
+      }
+      if (currentTrendMetric === "TW_STOCK") {
+        if (currentTrendStockMode === "VALUE_COST") {
+          return { primary: Number(snap.twStockValue) || 0, secondary: Number(snap.twStockCost) || 0 };
+        }
+        const totalRet = (Number(snap.twUnrealizedPnl) || 0) + (Number(snap.twRealizedPnl) || 0) + (Number(snap.twDividends) || 0);
+        return { primary: totalRet, secondary: null };
+      }
+      if (currentTrendStockMode === "VALUE_COST") {
+        return { primary: Number(snap.usStockValueUsd) || 0, secondary: Number(snap.usStockCostUsd) || 0 };
+      }
+      const usRet = (Number(snap.usUnrealizedPnlUsd) || 0) + (Number(snap.usRealizedPnlUsd) || 0) + (Number(snap.usDividendsUsd) || 0);
+      return { primary: usRet, secondary: null };
+    }
+
+    function fmtAxisNum(val, cur) {
+      const sign = val < 0 ? "-" : "";
+      const abs = Math.abs(val);
+      if (cur === "USD") {
+        if (abs >= 1000000) return `${sign}$${(abs / 1000000).toFixed(1)}M`;
+        if (abs >= 1000) return `${sign}$${(abs / 1000).toFixed(abs >= 10000 ? 0 : 1)}k`;
+        return `${sign}$${Math.round(abs)}`;
+      }
+      if (abs >= 100000000) return `${sign}${(abs / 100000000).toFixed(1)}億`;
+      if (abs >= 10000) return `${sign}${(abs / 10000).toFixed(abs >= 1000000 ? 0 : 1)}萬`;
+      return `${sign}${Math.round(abs).toLocaleString("zh-TW")}`;
+    }
+
+    function selectTrendPoint(dateStr) {
+      selectedTrendDate = dateStr;
+      renderTrends();
+    }
+
+    function renderTrends() {
+      const snaps = getFilteredSnapshots();
+      const cur = currentTrendMetric === "US_STOCK" ? "USD" : "TWD";
+      const mktForColor = currentTrendMetric === "US_STOCK" ? "US" : "TW";
+      const isTotalRet = currentTrendMetric !== "NET_WORTH" && currentTrendStockMode === "TOTAL_RETURN";
+      const isValCost = currentTrendMetric !== "NET_WORTH" && currentTrendStockMode === "VALUE_COST";
+
+      const titleMap = {
+        NET_WORTH: "💰 總資產淨值走勢 (TWD)",
+        TW_STOCK: isValCost ? "🇹🇼 台股市值 vs. 投入成本 (TWD)" : "🇹🇼 台股累計含息總報酬 (TWD)",
+        US_STOCK: isValCost ? "🇺🇸 美股市值 vs. 投入成本 (USD)" : "🇺🇸 美股累計含息總報酬 (USD)"
+      };
+      document.getElementById("trend-card-title").textContent = titleMap[currentTrendMetric];
+      document.getElementById("trend-stat-latest-lbl").textContent =
+        currentTrendMetric === "NET_WORTH" ? "最新淨值" : (isValCost ? "最新市值" : "累計含息總報酬");
+
+      const latestEl = document.getElementById("trend-stat-latest");
+      const changeEl = document.getElementById("trend-stat-change");
+      const hiloEl = document.getElementById("trend-stat-hilo");
+      const chartContainer = document.getElementById("trend-chart-container");
+      const legendEl = document.getElementById("trend-chart-legend");
+      const inspectorEl = document.getElementById("trend-point-inspector");
+
+      if (!snaps.length) {
+        latestEl.textContent = fmtMoney(0, cur);
+        latestEl.className = "val";
+        changeEl.textContent = "--";
+        changeEl.className = "val";
+        hiloEl.textContent = "--";
+        chartContainer.innerHTML = `<div style="text-align:center;padding:34px 12px;font-size:12px;color:var(--text-muted);">尚無資產快照紀錄，請點擊下方「📸 更新今日快照」或「＋ 補登歷史快照」。</div>`;
+        legendEl.innerHTML = "";
+        inspectorEl.style.display = "none";
+      } else {
+        const series = snaps.map(s => ({ snap: s, ...getSnapMetricValues(s) }));
+        const first = series[0];
+        const last = series[series.length - 1];
+
+        latestEl.textContent = fmtMoney(last.primary, cur, isTotalRet);
+        latestEl.className = isTotalRet ? ("val " + getPnlClass(last.primary, mktForColor)) : "val";
+
+        if (series.length >= 2) {
+          const diff = last.primary - first.primary;
+          const pctStr = (!isTotalRet && Math.abs(first.primary) > 0.01)
+            ? ` (${diff >= 0 ? "+" : ""}${((diff / Math.abs(first.primary)) * 100).toFixed(1)}%)`
+            : "";
+          changeEl.textContent = fmtMoney(diff, cur, true) + pctStr;
+          changeEl.className = "val " + getPnlClass(diff, mktForColor);
+        } else {
+          changeEl.textContent = "尚需 2 筆快照";
+          changeEl.className = "val";
+        }
+
+        const primaryVals = series.map(p => p.primary);
+        const hi = Math.max(...primaryVals);
+        const lo = Math.min(...primaryVals);
+        hiloEl.innerHTML = `<div>高 ${fmtAxisNum(hi, cur)}</div><div style="color:var(--text-muted);font-weight:600;">低 ${fmtAxisNum(lo, cur)}</div>`;
+
+        // 預設選中最新節點
+        if (!selectedTrendDate || !snaps.some(s => s.date === selectedTrendDate)) {
+          selectedTrendDate = last.snap.date;
+        }
+
+        renderTrendSvgChart(series, cur, mktForColor, isValCost, isTotalRet);
+        renderTrendPointInspector(snaps.find(s => s.date === selectedTrendDate) || last.snap);
+      }
+
+      renderAssetAllocation();
+      renderMonthlyInvestmentCashflow();
+      renderSnapshotsList();
+    }
+
+    function renderTrendSvgChart(series, cur, mktForColor, isValCost, isTotalRet) {
+      const container = document.getElementById("trend-chart-container");
+      const legendEl = document.getElementById("trend-chart-legend");
+
+      const W = 640, H = 225;
+      const padL = 62, padR = 20, padT = 18, padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const allVals = [];
+      series.forEach(p => {
+        allVals.push(p.primary);
+        if (p.secondary !== null) allVals.push(p.secondary);
+      });
+      if (isTotalRet) allVals.push(0);
+
+      let minV = Math.min(...allVals);
+      let maxV = Math.max(...allVals);
+      if (Math.abs(maxV - minV) < 1e-6) {
+        const pad = Math.max(Math.abs(maxV) * 0.12, cur === "USD" ? 50 : 1000);
+        minV -= pad;
+        maxV += pad;
+      } else {
+        const span = maxV - minV;
+        minV -= span * 0.1;
+        maxV += span * 0.12;
+      }
+
+      const xFor = (idx) => series.length === 1 ? (padL + plotW / 2) : (padL + (idx / (series.length - 1)) * plotW);
+      const yFor = (val) => padT + ((maxV - val) / (maxV - minV)) * plotH;
+
+      // 依漲跌配色決定線條主色
+      const lastVal = series[series.length - 1].primary;
+      const colorMode = state.settings.pnlColorMode || "AUTO";
+      const useGreenUp = colorMode === "US_ALL" || (colorMode === "AUTO" && mktForColor === "US");
+      const upHex = useGreenUp ? "#16a34a" : "#dc2626";
+      const downHex = useGreenUp ? "#dc2626" : "#16a34a";
+
+      let lineColor = "#2563eb";
+      if (isTotalRet) {
+        lineColor = lastVal >= 0 ? upHex : downHex;
+      } else if (currentTrendMetric === "TW_STOCK") {
+        lineColor = "#dc2626";
+      } else if (currentTrendMetric === "US_STOCK") {
+        lineColor = "#1d4ed8";
+      }
+
+      // 橫向格線（4條）
+      let gridSvg = "";
+      const ticks = 4;
+      for (let i = 0; i <= ticks; i++) {
+        const val = maxV - (i / ticks) * (maxV - minV);
+        const y = yFor(val);
+        gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#e2e8f0" stroke-width="1" />`;
+        gridSvg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#64748b">${escHtml(fmtAxisNum(val, cur))}</text>`;
+      }
+
+      // 若為損益圖且 0 落在區間內，繪製 0 基準虛線
+      let zeroSvg = "";
+      if (isTotalRet && minV < 0 && maxV > 0) {
+        const y0 = yFor(0);
+        zeroSvg = `<line x1="${padL}" y1="${y0.toFixed(1)}" x2="${W - padR}" y2="${y0.toFixed(1)}" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="4,4" />`;
+      }
+
+      // 主線與區域填充
+      const pts = series.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.primary).toFixed(1)}`);
+      let areaSvg = "";
+      let primaryLineSvg = "";
+      if (series.length >= 2) {
+        const baseY = isTotalRet && minV <= 0 && maxV >= 0 ? yFor(0) : (padT + plotH);
+        const areaPath = `M ${xFor(0).toFixed(1)},${baseY.toFixed(1)} L ${pts.join(" L ")} L ${xFor(series.length - 1).toFixed(1)},${baseY.toFixed(1)} Z`;
+        areaSvg = `<path d="${areaPath}" fill="url(#trendGrad)" />`;
+        primaryLineSvg = `<polyline fill="none" stroke="${lineColor}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(" ")}" />`;
+      }
+
+      // 成本虛線（市值 vs 成本模式）
+      let costLineSvg = "";
+      if (isValCost && series.length >= 2) {
+        const costPts = series.map((p, i) => `${xFor(i).toFixed(1)},${yFor(p.secondary).toFixed(1)}`);
+        costLineSvg = `<polyline fill="none" stroke="#64748b" stroke-width="2" stroke-dasharray="6,4" stroke-linejoin="round" points="${costPts.join(" ")}" />`;
+      }
+
+      // X 軸日期標籤（最多 5 個不重疊）
+      let xLabelsSvg = "";
+      const labelIndices = new Set([0, series.length - 1]);
+      if (series.length >= 5) {
+        labelIndices.add(Math.floor((series.length - 1) * 0.25));
+        labelIndices.add(Math.floor((series.length - 1) * 0.5));
+        labelIndices.add(Math.floor((series.length - 1) * 0.75));
+      } else {
+        for (let i = 0; i < series.length; i++) labelIndices.add(i);
+      }
+      [...labelIndices].sort((a, b) => a - b).forEach(idx => {
+        const x = xFor(idx);
+        const dt = series[idx].snap.date.slice(5); // MM-DD
+        xLabelsSvg += `<text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="#64748b">${escHtml(dt)}</text>`;
+      });
+
+      // 可點擊資料點（含大面積隱形觸控圈方便 iPhone 手指點擊）
+      let dotsSvg = "";
+      series.forEach((p, idx) => {
+        const cx = xFor(idx);
+        const cy = yFor(p.primary);
+        const isSel = p.snap.date === selectedTrendDate;
+        if (isSel) {
+          dotsSvg += `<line x1="${cx.toFixed(1)}" y1="${padT}" x2="${cx.toFixed(1)}" y2="${padT + plotH}" stroke="${lineColor}" stroke-width="1" stroke-dasharray="3,3" opacity="0.45" />`;
+        }
+        if (isValCost && p.secondary !== null) {
+          const cyCost = yFor(p.secondary);
+          dotsSvg += `<circle cx="${cx.toFixed(1)}" cy="${cyCost.toFixed(1)}" r="${isSel ? 4.5 : 3}" fill="#ffffff" stroke="#64748b" stroke-width="1.8" />`;
+        }
+        dotsSvg += `
+          <g style="cursor:pointer;" onclick="selectTrendPoint('${escJs(p.snap.date)}')">
+            <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="15" fill="transparent" />
+            <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isSel ? 6 : 3.8}" fill="${isSel ? lineColor : '#ffffff'}" stroke="${lineColor}" stroke-width="2.2" />
+          </g>
+        `;
+      });
+
+      const singleHint = series.length === 1
+        ? `<text x="${W / 2}" y="${padT + plotH - 12}" text-anchor="middle" font-size="11.5" fill="#64748b">目前僅有 1 筆快照，點擊下方「＋ 補登歷史快照」即可繪出趨勢曲線</text>`
+        : "";
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="資產與投資損益趨勢圖">
+          <defs>
+            <linearGradient id="trendGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${lineColor}" stop-opacity="0.22" />
+              <stop offset="100%" stop-color="${lineColor}" stop-opacity="0.01" />
+            </linearGradient>
+          </defs>
+          ${gridSvg}
+          ${zeroSvg}
+          ${areaSvg}
+          ${costLineSvg}
+          ${primaryLineSvg}
+          ${dotsSvg}
+          ${xLabelsSvg}
+          ${singleHint}
+        </svg>
+      `;
+
+      if (currentTrendMetric === "NET_WORTH") {
+        legendEl.innerHTML = `<span><i class="legend-dot" style="background:${lineColor};"></i>總淨資產 (TWD)</span>`;
+      } else if (isValCost) {
+        legendEl.innerHTML = `
+          <span><i class="legend-dot" style="background:${lineColor};"></i>持倉總市值 (${cur})</span>
+          <span><i class="legend-dot" style="background:#64748b;border-top:2px dashed #64748b;height:0;"></i>投入總成本 (${cur})</span>
+        `;
+      } else {
+        legendEl.innerHTML = `<span><i class="legend-dot" style="background:${lineColor};"></i>累計含息總報酬（未實現＋已實現＋股息）</span>`;
+      }
+    }
+
+    function renderTrendPointInspector(snap) {
+      const el = document.getElementById("trend-point-inspector");
+      if (!snap) { el.style.display = "none"; return; }
+      el.style.display = "block";
+      const srcBadge = snap.source === "MANUAL"
+        ? `<span class="badge badge-usd">手動補登</span>`
+        : `<span class="badge badge-green">自動快照</span>`;
+
+      if (currentTrendMetric === "NET_WORTH") {
+        const usTotalUsd = (Number(snap.usCashUsd) || 0) + (Number(snap.usStockValueUsd) || 0);
+        const usTotalTwd = usTotalUsd * (Number(snap.usdTwdRate) || 32.45);
+        el.innerHTML = `
+          <div class="chart-inspector-head">
+            <span>📅 ${escHtml(snap.date)} ${srcBadge}</span>
+            <span>${fmtMoney(snap.netWorthTwd, "TWD")}</span>
+          </div>
+          <div class="chart-inspector-grid">
+            <div>🇹🇼 台幣現金：<strong>${fmtMoney(snap.twCash, "TWD")}</strong></div>
+            <div>🇹🇼 台股市值：<strong>${fmtMoney(snap.twStockValue, "TWD")}</strong></div>
+            <div>🇺🇸 美金總計：<strong>${fmtMoney(usTotalUsd, "USD")}</strong></div>
+            <div>💱 當日匯率：<strong>${Number(snap.usdTwdRate || 0).toFixed(2)}</strong>（約 ${fmtMoney(usTotalTwd, "TWD")}）</div>
+          </div>
+          ${snap.note ? `<div style="font-size:11px;color:var(--text-muted);margin-top:5px;">備註：${escHtml(snap.note)}</div>` : ""}
+        `;
+      } else if (currentTrendMetric === "TW_STOCK") {
+        const un = Number(snap.twUnrealizedPnl) || 0;
+        const extra = (Number(snap.twRealizedPnl) || 0) + (Number(snap.twDividends) || 0);
+        const tot = un + extra;
+        el.innerHTML = `
+          <div class="chart-inspector-head">
+            <span>🇹🇼 ${escHtml(snap.date)} ${srcBadge}</span>
+            <span class="${getPnlClass(tot, 'TW')}">含息 ${fmtMoney(tot, "TWD", true)}</span>
+          </div>
+          <div class="chart-inspector-grid">
+            <div>持倉市值：<strong>${fmtMoney(snap.twStockValue, "TWD")}</strong></div>
+            <div>投入成本：<strong>${fmtMoney(snap.twStockCost, "TWD")}</strong></div>
+            <div>未實現損益：<strong class="${getPnlClass(un, 'TW')}">${fmtMoney(un, "TWD", true)}</strong></div>
+            <div>已實現＋領息：<strong>${fmtMoney(extra, "TWD", true)}</strong></div>
+          </div>
+        `;
+      } else {
+        const un = Number(snap.usUnrealizedPnlUsd) || 0;
+        const extra = (Number(snap.usRealizedPnlUsd) || 0) + (Number(snap.usDividendsUsd) || 0);
+        const tot = un + extra;
+        el.innerHTML = `
+          <div class="chart-inspector-head">
+            <span>🇺🇸 ${escHtml(snap.date)} ${srcBadge}</span>
+            <span class="${getPnlClass(tot, 'US')}">含息 ${fmtMoney(tot, "USD", true)}</span>
+          </div>
+          <div class="chart-inspector-grid">
+            <div>持倉市值：<strong>${fmtMoney(snap.usStockValueUsd, "USD")}</strong></div>
+            <div>投入成本：<strong>${fmtMoney(snap.usStockCostUsd, "USD")}</strong></div>
+            <div>未實現損益：<strong class="${getPnlClass(un, 'US')}">${fmtMoney(un, "USD", true)}</strong></div>
+            <div>已實現＋領息：<strong>${fmtMoney(extra, "USD", true)}</strong></div>
+          </div>
+        `;
+      }
+    }
+
+    function renderAssetAllocation() {
+      const live = buildLiveSnapshot();
+      const fx = live.usdTwdRate || 32.45;
+      const fxEl = document.getElementById("trend-alloc-fx");
+      if (fxEl) fxEl.textContent = `匯率 ${fx.toFixed(2)}`;
+
+      const parts = [
+        { label: "🇹🇼 台幣現金", twd: live.twCash, sub: fmtMoney(live.twCash, "TWD"), color: "#0ea5e9" },
+        { label: "🇹🇼 台股部位", twd: live.twStockValue, sub: fmtMoney(live.twStockValue, "TWD"), color: "#dc2626" },
+        { label: "🇺🇸 美金現金", twd: live.usCashUsd * fx, sub: fmtMoney(live.usCashUsd, "USD"), color: "#10b981" },
+        { label: "🇺🇸 美股複委託", twd: live.usStockValueUsd * fx, sub: fmtMoney(live.usStockValueUsd, "USD"), color: "#2563eb" }
+      ];
+      const posSum = parts.reduce((s, p) => s + Math.max(0, p.twd), 0);
+      const wrap = document.getElementById("trend-allocation-wrap");
+
+      if (posSum <= 0) {
+        wrap.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:8px 0;">尚無正值資產可計算配置比例</div>`;
+        return;
+      }
+
+      const barHtml = parts.map(p => {
+        const pct = (Math.max(0, p.twd) / posSum) * 100;
+        if (pct <= 0.2) return "";
+        return `<div style="width:${pct.toFixed(2)}%;background:${p.color};height:100%;"></div>`;
+      }).join("");
+
+      const gridHtml = parts.map(p => {
+        const pct = posSum > 0 ? (Math.max(0, p.twd) / posSum) * 100 : 0;
+        return `
+          <div class="alloc-item">
+            <div class="alloc-item-top">
+              <span><i style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${p.color};margin-right:4px;"></i>${p.label}</span>
+              <strong>${pct.toFixed(1)}%</strong>
+            </div>
+            <div class="alloc-item-val">${p.sub}</div>
+          </div>
+        `;
+      }).join("");
+
+      wrap.innerHTML = `
+        <div style="height:12px;border-radius:999px;overflow:hidden;display:flex;background:#e2e8f0;">${barHtml}</div>
+        <div class="alloc-grid">${gridHtml}</div>
+      `;
+    }
+
+    function computeMonthlyInvestmentStats() {
+      const typeOrder = { BUY: 1, STOCK_DIVIDEND: 2, SELL: 3, CASH_DIVIDEND: 4 };
+      const sorted = state.stockTrades.slice().sort((a, b) => {
+        const d = (a.date || "").localeCompare(b.date || "");
+        if (d !== 0) return d;
+        const o = (typeOrder[a.tradeType] || 9) - (typeOrder[b.tradeType] || 9);
+        if (o !== 0) return o;
+        return String(a.id || "").localeCompare(String(b.id || ""));
+      });
+
+      const posMap = {}; // `${market}_${symbol}` -> { shares, totalCost }
+      const monthMap = {}; // `${ym}|${market}` -> { ym, market, realized, dividends }
+
+      for (const tr of sorted) {
+        const mkt = tr.market || "TW";
+        const sym = String(tr.symbol || "").toUpperCase();
+        if (!sym) continue;
+        const pKey = `${mkt}_${sym}`;
+        if (!posMap[pKey]) posMap[pKey] = { shares: 0, totalCost: 0 };
+        const pos = posMap[pKey];
+
+        const shares = Number(tr.shares) || 0;
+        const price = Number(tr.price) || 0;
+        const fee = Number(tr.fee) || 0;
+        const tax = Number(tr.tax) || 0;
+        const ym = (tr.date || todayStr()).slice(0, 7);
+
+        const ensureBucket = () => {
+          const mKey = `${ym}|${mkt}`;
+          if (!monthMap[mKey]) monthMap[mKey] = { ym, market: mkt, realized: 0, dividends: 0 };
+          return monthMap[mKey];
+        };
+
+        if (tr.tradeType === "BUY") {
+          pos.shares += shares;
+          pos.totalCost += (shares * price + fee + tax);
+        } else if (tr.tradeType === "STOCK_DIVIDEND") {
+          pos.shares += shares;
+        } else if (tr.tradeType === "SELL") {
+          const avgCost = pos.shares > 0 ? pos.totalCost / pos.shares : 0;
+          const soldShares = Math.min(shares, pos.shares);
+          const proceeds = shares * price - fee - tax;
+          const realized = proceeds - soldShares * avgCost;
+          pos.shares = Math.max(0, pos.shares - shares);
+          if (pos.shares <= 1e-8) { pos.shares = 0; pos.totalCost = 0; }
+          else pos.totalCost = pos.shares * avgCost;
+          ensureBucket().realized += realized;
+        } else if (tr.tradeType === "CASH_DIVIDEND") {
+          const gross = shares > 0 && price > 0 ? (shares * price) : (Number(tr.grossDividend) || 0);
+          ensureBucket().dividends += (gross - fee - tax);
+        }
+      }
+
+      return Object.values(monthMap).sort((a, b) => b.ym.localeCompare(a.ym) || a.market.localeCompare(b.market));
+    }
+
+    function renderMonthlyInvestmentCashflow() {
+      const wrap = document.getElementById("trend-monthly-table-wrap");
+      let rows = computeMonthlyInvestmentStats();
+      if (currentTrendMetric === "TW_STOCK") rows = rows.filter(r => r.market === "TW");
+      else if (currentTrendMetric === "US_STOCK") rows = rows.filter(r => r.market === "US");
+
+      if (!rows.length) {
+        wrap.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:10px 0;">尚無賣出已實現損益或現金股利紀錄（記錄賣出或配息後將自動按月統計）</div>`;
+        return;
+      }
+
+      const bodyHtml = rows.slice(0, 12).map(r => {
+        const cur = r.market === "US" ? "USD" : "TWD";
+        const flag = r.market === "US" ? "🇺🇸" : "🇹🇼";
+        const net = r.realized + r.dividends;
+        return `
+          <tr>
+            <td><strong>${escHtml(r.ym)}</strong> ${flag}</td>
+            <td class="num ${getPnlClass(r.realized, r.market)}">${fmtMoney(r.realized, cur, true)}</td>
+            <td class="num" style="color:#2563eb;font-weight:600;">${fmtMoney(r.dividends, cur, r.dividends > 0)}</td>
+            <td class="num ${getPnlClass(net, r.market)}">${fmtMoney(net, cur, true)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      wrap.innerHTML = `
+        <table class="mini-table">
+          <thead>
+            <tr>
+              <th>月份</th>
+              <th class="num">已實現損益</th>
+              <th class="num">實領股息</th>
+              <th class="num">合計落袋</th>
+            </tr>
+          </thead>
+          <tbody>${bodyHtml}</tbody>
+        </table>
+      `;
+    }
+
+    function renderSnapshotsList() {
+      const el = document.getElementById("trend-snapshots-list");
+      const list = state.assetSnapshots.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      if (!list.length) {
+        el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:10px 0;">尚無歷史快照</div>`;
+        return;
+      }
+      el.innerHTML = list.map(s => {
+        const badge = s.source === "MANUAL"
+          ? `<span class="badge badge-usd">手動</span>`
+          : `<span class="badge badge-green">自動</span>`;
+        const twUn = Number(s.twUnrealizedPnl) || 0;
+        const usUn = Number(s.usUnrealizedPnlUsd) || 0;
+        return `
+          <div class="snap-item">
+            <div class="snap-main" onclick="selectTrendPoint('${escJs(s.date)}')" style="cursor:pointer;">
+              <div class="snap-title">
+                <span>${escHtml(s.date)}</span>
+                ${badge}
+                <span style="margin-left:auto;font-size:13.5px;">${fmtMoney(s.netWorthTwd, "TWD")}</span>
+              </div>
+              <div class="snap-sub">
+                台股 <span class="${getPnlClass(twUn, 'TW')}">${fmtMoney(twUn, "TWD", true)}</span>
+                ｜美股 <span class="${getPnlClass(usUn, 'US')}">${fmtMoney(usUn, "USD", true)}</span>
+                ｜匯率 ${Number(s.usdTwdRate || 0).toFixed(2)}
+                ${s.note ? " • " + escHtml(s.note) : ""}
+              </div>
+            </div>
+            <div class="tx-actions" style="flex-direction:column;align-items:flex-end;gap:2px;">
+              <button type="button" class="btn-edit-mini" onclick="openSnapshotModal('${escJs(s.date)}')">✎ 編輯</button>
+              <button type="button" class="btn-del-mini" onclick="deleteSnapshot('${escJs(s.date)}')">刪除</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function getMonthEndDateStr(monthsBack) {
+      const now = new Date();
+      let d;
+      if (monthsBack === "YEAR_END") {
+        d = new Date(now.getFullYear() - 1, 11, 31);
+      } else {
+        d = new Date(now.getFullYear(), now.getMonth() - Number(monthsBack) + 1, 0);
+      }
+      return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    function applySnapDatePreset(preset) {
+      document.getElementById("snap-date").value = getMonthEndDateStr(preset);
+    }
+
+    function openSnapshotModal(dateToEdit) {
+      const existing = dateToEdit ? state.assetSnapshots.find(s => s.date === dateToEdit) : null;
+      const isEdit = Boolean(existing);
+
+      document.getElementById("snap-modal-title").textContent = isEdit ? `編輯快照（${existing.date}）` : "補登過去月底資產快照";
+      document.getElementById("snap-submit-btn").textContent = isEdit ? "💾 儲存快照修改" : "💾 寫入歷史快照";
+      document.getElementById("snap-orig-date").value = isEdit ? existing.date : "";
+      document.getElementById("snap-date-presets").style.display = isEdit ? "none" : "flex";
+
+      if (isEdit) {
+        document.getElementById("snap-date").value = existing.date;
+        document.getElementById("snap-fx").value = existing.usdTwdRate ?? (state.settings.usdTwdRate || 32.45);
+        document.getElementById("snap-tw-cash").value = Math.round(Number(existing.twCash) || 0);
+        document.getElementById("snap-us-cash").value = Number((Number(existing.usCashUsd) || 0).toFixed(2));
+        document.getElementById("snap-tw-cost").value = Math.round(Number(existing.twStockCost) || 0);
+        document.getElementById("snap-tw-val").value = Math.round(Number(existing.twStockValue) || 0);
+        document.getElementById("snap-us-cost").value = Number((Number(existing.usStockCostUsd) || 0).toFixed(2));
+        document.getElementById("snap-us-val").value = Number((Number(existing.usStockValueUsd) || 0).toFixed(2));
+        document.getElementById("snap-tw-extra").value = Math.round((Number(existing.twRealizedPnl) || 0) + (Number(existing.twDividends) || 0));
+        document.getElementById("snap-us-extra").value = Number(((Number(existing.usRealizedPnlUsd) || 0) + (Number(existing.usDividendsUsd) || 0)).toFixed(2));
+        document.getElementById("snap-note").value = existing.note || "";
+      } else {
+        // 補登預設帶入「上月底」日期與目前匯率
+        document.getElementById("snap-date").value = getMonthEndDateStr(1);
+        document.getElementById("snap-fx").value = Number(state.settings.usdTwdRate || 32.45).toFixed(2);
+        document.getElementById("snap-tw-cash").value = "";
+        document.getElementById("snap-us-cash").value = "";
+        document.getElementById("snap-tw-cost").value = "";
+        document.getElementById("snap-tw-val").value = "";
+        document.getElementById("snap-us-cost").value = "";
+        document.getElementById("snap-us-val").value = "";
+        document.getElementById("snap-tw-extra").value = "0";
+        document.getElementById("snap-us-extra").value = "0";
+        document.getElementById("snap-note").value = "";
+      }
+
+      updateSnapshotModalPreview();
+      document.getElementById("snapshot-modal").classList.add("open");
+    }
+
+    function closeSnapshotModal() {
+      document.getElementById("snapshot-modal").classList.remove("open");
+    }
+
+    function updateSnapshotModalPreview() {
+      const fx = parseFloat(document.getElementById("snap-fx").value) || Number(state.settings.usdTwdRate) || 32.45;
+      const twCash = parseFloat(document.getElementById("snap-tw-cash").value) || 0;
+      const usCash = parseFloat(document.getElementById("snap-us-cash").value) || 0;
+      const twCost = parseFloat(document.getElementById("snap-tw-cost").value) || 0;
+      const twVal = parseFloat(document.getElementById("snap-tw-val").value) || 0;
+      const usCost = parseFloat(document.getElementById("snap-us-cost").value) || 0;
+      const usVal = parseFloat(document.getElementById("snap-us-val").value) || 0;
+
+      const twPnl = twVal - twCost;
+      const usPnl = usVal - usCost;
+      const netWorth = twCash + twVal + (usCash + usVal) * fx;
+
+      const twEl = document.getElementById("snap-prev-tw-pnl");
+      twEl.textContent = fmtMoney(twPnl, "TWD", true);
+      twEl.className = getPnlClass(twPnl, "TW");
+
+      const usEl = document.getElementById("snap-prev-us-pnl");
+      usEl.textContent = fmtMoney(usPnl, "USD", true);
+      usEl.className = getPnlClass(usPnl, "US");
+
+      document.getElementById("snap-prev-networth").textContent = fmtMoney(netWorth, "TWD");
+    }
+
+    async function submitSnapshotForm(e) {
+      e.preventDefault();
+      const origDate = document.getElementById("snap-orig-date").value;
+      const date = document.getElementById("snap-date").value;
+      if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        showToast("請選擇正確的快照日期");
+        return;
+      }
+      const fx = parseFloat(document.getElementById("snap-fx").value);
+      if (isNaN(fx) || fx <= 0) {
+        showToast("請輸入有效的美元匯率");
+        return;
+      }
+
+      const duplicate = state.assetSnapshots.find(s => s.date === date);
+      if (duplicate && date !== origDate) {
+        if (!confirm(`日期 ${date} 已經有一筆快照紀錄，要覆蓋成剛輸入的數值嗎？`)) return;
+      }
+
+      const twCash = parseFloat(document.getElementById("snap-tw-cash").value) || 0;
+      const usCashUsd = parseFloat(document.getElementById("snap-us-cash").value) || 0;
+      const twStockCost = parseFloat(document.getElementById("snap-tw-cost").value) || 0;
+      const twStockValue = parseFloat(document.getElementById("snap-tw-val").value) || 0;
+      const usStockCostUsd = parseFloat(document.getElementById("snap-us-cost").value) || 0;
+      const usStockValueUsd = parseFloat(document.getElementById("snap-us-val").value) || 0;
+      const twExtra = parseFloat(document.getElementById("snap-tw-extra").value) || 0;
+      const usExtra = parseFloat(document.getElementById("snap-us-extra").value) || 0;
+      const note = document.getElementById("snap-note").value.trim();
+
+      const snap = {
+        date,
+        usdTwdRate: Number(fx.toFixed(3)),
+        twCash: Number(twCash.toFixed(2)),
+        usCashUsd: Number(usCashUsd.toFixed(2)),
+        twStockCost: Number(twStockCost.toFixed(2)),
+        twStockValue: Number(twStockValue.toFixed(2)),
+        twUnrealizedPnl: Number((twStockValue - twStockCost).toFixed(2)),
+        twRealizedPnl: Number(twExtra.toFixed(2)),
+        twDividends: 0,
+        usStockCostUsd: Number(usStockCostUsd.toFixed(2)),
+        usStockValueUsd: Number(usStockValueUsd.toFixed(2)),
+        usUnrealizedPnlUsd: Number((usStockValueUsd - usStockCostUsd).toFixed(2)),
+        usRealizedPnlUsd: Number(usExtra.toFixed(2)),
+        usDividendsUsd: 0,
+        netWorthTwd: Number((twCash + twStockValue + (usCashUsd + usStockValueUsd) * fx).toFixed(2)),
+        source: "MANUAL",
+        note
+      };
+
+      // 若編輯時更改了日期，先刪舊鍵值
+      if (origDate && origDate !== date) {
+        await idbDelete("asset_snapshots", origDate);
+        state.assetSnapshots = state.assetSnapshots.filter(s => s.date !== origDate);
+      }
+
+      upsertSnapshotInMemory(snap);
+      await idbPut("asset_snapshots", snap);
+      selectedTrendDate = date;
+      closeSnapshotModal();
+      renderTrends();
+      showToast(origDate ? `已更新 ${date} 歷史快照` : `已補登 ${date} 歷史快照！`);
+    }
+
+    async function deleteSnapshot(dateStr) {
+      if (!confirm(`確定要刪除 ${dateStr} 的資產快照嗎？（僅刪除趨勢圖節點，不會影響收支與交易明細）`)) return;
+      await idbDelete("asset_snapshots", dateStr);
+      state.assetSnapshots = state.assetSnapshots.filter(s => s.date !== dateStr);
+      if (selectedTrendDate === dateStr) selectedTrendDate = null;
+      renderTrends();
+      showToast(`已刪除 ${dateStr} 快照`);
     }
 
     function switchView(viewName) {
@@ -3118,6 +4807,7 @@ export default {
     function refreshAllViews() {
       renderDashboard();
       renderPortfolio();
+      renderTrends();
       renderTransactions();
       renderSettings();
     }
@@ -3133,6 +4823,7 @@ export default {
       try {
         db = await openDatabase();
         await loadAllState();
+        await syncTodayAutoSnapshot(false);
         refreshAllViews();
       } catch (err) {
         showToast("無法存取本機資料庫（請確認未開啟私密瀏覽模式）");
