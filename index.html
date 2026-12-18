@@ -62,11 +62,15 @@
       background: rgba(15, 23, 42, 0.96);
       backdrop-filter: blur(10px);
       color: #fff;
-      padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+      padding: calc(12px + env(safe-area-inset-top)) 14px 12px;
+    }
+    .header-inner {
+      max-width: 720px;
+      margin: 0 auto;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
     }
     .app-scroll {
       flex: 1 1 auto;
@@ -86,26 +90,39 @@
     }
     .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.3px; }
     .header-actions { display: flex; align-items: center; gap: 8px; }
-    .fx-pill {
+    .fx-pill, .sync-pill {
       background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.18);
       color: #e2e8f0;
-      font-size: 12px;
-      padding: 5px 9px;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 8px;
       border-radius: 999px;
       cursor: pointer;
       white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
     }
+    .sync-pill.state-synced { background: rgba(16, 185, 129, 0.22); border-color: rgba(52, 211, 153, 0.5); color: #a7f3d0; }
+    .sync-pill.state-dirty { background: rgba(245, 158, 11, 0.24); border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
+    .sync-pill.state-syncing { background: rgba(59, 130, 246, 0.28); border-color: rgba(96, 165, 250, 0.6); color: #bfdbfe; }
+    .sync-pill.state-error { background: rgba(239, 68, 68, 0.26); border-color: rgba(248, 113, 113, 0.6); color: #fecaca; }
     .btn-add-top {
       background: #2563eb;
       color: #fff;
       border: none;
       border-radius: 999px;
-      padding: 7px 14px;
-      font-size: 13px;
+      padding: 6px 12px;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
       box-shadow: 0 2px 6px rgba(37, 99, 235, 0.4);
+    }
+    @media (max-width: 400px) {
+      .brand h1 { font-size: 15px; }
+      .header-actions { gap: 5px; }
+      .fx-pill, .sync-pill { font-size: 10.5px; padding: 4px 6px; }
+      .btn-add-top { font-size: 11.5px; padding: 5px 9px; }
     }
     main { max-width: 720px; margin: 0 auto; padding: 14px 14px 28px; }
     .view { display: none; }
@@ -302,7 +319,7 @@
     }
     .btn-del-mini:hover { color: #dc2626; }
 
-    /* Bottom Nav — 5 分頁固定於螢幕最下方邊界，移除多餘底部安全區留白 */
+    /* Bottom Nav — 5 分頁固定於螢幕最下方邊界，iPad 寬螢幕置中對齊 */
     nav.bottom-nav {
       flex-shrink: 0;
       position: relative;
@@ -310,9 +327,14 @@
       width: 100%;
       background: #ffffff;
       border-top: 1px solid var(--border);
+      padding: 6px 0 8px;
+    }
+    .bottom-nav-inner {
+      width: 100%;
+      max-width: 760px;
+      margin: 0 auto;
       display: grid;
       grid-template-columns: repeat(5, 1fr);
-      padding: 6px 0 8px;
     }
     .acc-manage-item {
       display: flex;
@@ -604,17 +626,113 @@
       background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
       border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
     }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 11px;
+    }
+    .toggle-switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+      background: #cbd5e1;
+      border-radius: 999px;
+      transition: background 0.2s;
+    }
+    .toggle-slider::before {
+      content: "";
+      position: absolute;
+      width: 18px; height: 18px;
+      left: 3px; top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      transition: transform 0.2s;
+    }
+    .toggle-switch input:checked + .toggle-slider { background: #2563eb; }
+    .toggle-switch input:checked + .toggle-slider::before { transform: translateX(20px); }
+    .sync-status-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      margin-bottom: 11px;
+      font-size: 12px;
+    }
+    .ipad-two-col, .ipad-col { display: block; }
+
+    /* ============================================================
+       iPad / 寬螢幕響應式優化 (≥ 768px) — 完全不影響 iPhone 滿版介面
+       ============================================================ */
+    @media (min-width: 768px) {
+      header { padding: calc(12px + env(safe-area-inset-top)) 24px 12px; }
+      .header-inner { max-width: 1080px; }
+      .brand h1 { font-size: 19px; }
+      .fx-pill, .sync-pill { font-size: 12.5px; padding: 6px 12px; }
+      .btn-add-top { font-size: 13.5px; padding: 7px 16px; }
+      main { max-width: 1080px; padding: 18px 24px 32px; }
+      .hero-value { font-size: 34px; }
+      .hero-grid { gap: 14px; }
+      .ipad-two-col {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 14px;
+        align-items: start;
+      }
+      .ipad-two-col > .card { margin-bottom: 14px; }
+      #portfolio-holdings-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      #portfolio-holdings-list .holding-card { margin-bottom: 0; }
+      #portfolio-holdings-list .card { grid-column: 1 / -1; }
+      .chart-inspector-grid { grid-template-columns: repeat(4, 1fr); }
+      .nav-item { font-size: 11.5px; }
+      .nav-icon { font-size: 20px; }
+      .modal-sheet { max-width: 580px; }
+    }
+    @media (min-width: 960px) {
+      #trend-snapshots-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 20px;
+      }
+      .acc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">
-      <div class="brand-icon">智</div>
-      <h1>智慧記帳本</h1>
-    </div>
-    <div class="header-actions">
-      <button id="header-fx-btn" class="fx-pill" onclick="quickEditFxRate()" title="點擊微調美元匯率">USD/TWD 32.45</button>
-      <button class="btn-add-top" onclick="openEntryModal()">＋ 記一筆</button>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">智</div>
+        <h1>智慧記帳本</h1>
+      </div>
+      <div class="header-actions">
+        <button id="header-sync-btn" class="sync-pill" onclick="onHeaderSyncClick()" title="雲端同步狀態（點擊立即同步或設定）">☁️ 未設定</button>
+        <button id="header-fx-btn" class="fx-pill" onclick="quickEditFxRate()" title="點擊微調美元匯率">USD/TWD 32.45</button>
+        <button class="btn-add-top" onclick="openEntryModal()">＋ 記一筆</button>
+      </div>
     </div>
   </header>
 
@@ -644,45 +762,51 @@
         </div>
       </div>
 
-      <div class="card">
-        <div class="card-title">
-          <span>本月日常收支（已排除買股與換匯）</span>
-          <span id="dash-month-label" style="font-size:12px;">2026-12</span>
-        </div>
-        <div class="stat-row">
-          <div class="stat-box">
-            <div class="lbl">本月生活支出</div>
-            <div id="dash-month-exp" class="val" style="color:#dc2626;">NT$ 0</div>
+      <div class="ipad-two-col">
+        <div class="ipad-col">
+          <div class="card">
+            <div class="card-title">
+              <span>本月日常收支（已排除買股與換匯）</span>
+              <span id="dash-month-label" style="font-size:12px;">2026-12</span>
+            </div>
+            <div class="stat-row">
+              <div class="stat-box">
+                <div class="lbl">本月生活支出</div>
+                <div id="dash-month-exp" class="val" style="color:#dc2626;">NT$ 0</div>
+              </div>
+              <div class="stat-box">
+                <div class="lbl">本月日常收入</div>
+                <div id="dash-month-inc" class="val" style="color:#16a34a;">NT$ 0</div>
+              </div>
+              <div class="stat-box">
+                <div class="lbl">本月收支結餘</div>
+                <div id="dash-month-net" class="val">NT$ 0</div>
+              </div>
+            </div>
+            <div id="expense-chart-wrap" style="margin-top:12px;"></div>
           </div>
-          <div class="stat-box">
-            <div class="lbl">本月日常收入</div>
-            <div id="dash-month-inc" class="val" style="color:#16a34a;">NT$ 0</div>
-          </div>
-          <div class="stat-box">
-            <div class="lbl">本月收支結餘</div>
-            <div id="dash-month-net" class="val">NT$ 0</div>
-          </div>
-        </div>
-        <div id="expense-chart-wrap" style="margin-top:12px;"></div>
-      </div>
 
-      <div class="card">
-        <div class="card-title">
-          <span>資金與交割帳戶餘額</span>
-          <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="openAccountManager()">管理帳戶</button>
+          <div class="card">
+            <div class="card-title">
+              <span>最近 6 筆紀錄</span>
+              <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="switchView('transactions')">查看全部</button>
+            </div>
+            <div id="dash-recent-list"></div>
+          </div>
         </div>
-        <div class="acc-group-title">🇹🇼 台幣帳戶（TWD）</div>
-        <div id="dash-accounts-twd" class="acc-grid"></div>
-        <div class="acc-group-title" style="margin-top:12px;">🇺🇸 美金外幣與複委託交割帳戶（USD）</div>
-        <div id="dash-accounts-usd" class="acc-grid"></div>
-      </div>
 
-      <div class="card">
-        <div class="card-title">
-          <span>最近 6 筆紀錄</span>
-          <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="switchView('transactions')">查看全部</button>
+        <div class="ipad-col">
+          <div class="card">
+            <div class="card-title">
+              <span>資金與交割帳戶餘額</span>
+              <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="openAccountManager()">管理帳戶</button>
+            </div>
+            <div class="acc-group-title">🇹🇼 台幣帳戶（TWD）</div>
+            <div id="dash-accounts-twd" class="acc-grid"></div>
+            <div class="acc-group-title" style="margin-top:12px;">🇺🇸 美金外幣與複委託交割帳戶（USD）</div>
+            <div id="dash-accounts-usd" class="acc-grid"></div>
+          </div>
         </div>
-        <div id="dash-recent-list"></div>
       </div>
     </section>
 
@@ -776,20 +900,22 @@
         <div id="trend-point-inspector" class="chart-inspector" style="display:none;"></div>
       </div>
 
-      <div class="card">
-        <div class="card-title">
-          <span>🥧 當下資產配置結構</span>
-          <span id="trend-alloc-fx" style="font-size:11px;color:var(--text-muted);"></span>
+      <div class="ipad-two-col">
+        <div class="card">
+          <div class="card-title">
+            <span>🥧 當下資產配置結構</span>
+            <span id="trend-alloc-fx" style="font-size:11px;color:var(--text-muted);"></span>
+          </div>
+          <div id="trend-allocation-wrap"></div>
         </div>
-        <div id="trend-allocation-wrap"></div>
-      </div>
 
-      <div class="card">
-        <div class="card-title">
-          <span>📅 月度投資現金流（已實現損益 ＋ 實領股息）</span>
-          <span style="font-size:11px;color:var(--text-muted);">即時由交易紀錄彙整</span>
+        <div class="card">
+          <div class="card-title">
+            <span>📅 月度投資現金流（已實現損益 ＋ 實領股息）</span>
+            <span style="font-size:11px;color:var(--text-muted);">即時由交易紀錄彙整</span>
+          </div>
+          <div id="trend-monthly-table-wrap"></div>
         </div>
-        <div id="trend-monthly-table-wrap"></div>
       </div>
 
       <div class="card">
@@ -831,14 +957,94 @@
           <div>
             <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-              目前版本：<strong id="app-version-top" style="color:#0f172a;">v2.4.0</strong>（支援台股＋台北富邦美股複委託）
+              目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.0.0</strong>（支援台股＋台北富邦美股複委託）
             </div>
           </div>
           <button class="btn btn-dark" onclick="forceReloadApp()">🔄 重新載入頁面（套用最新更新）</button>
         </div>
         <div style="font-size:11px;color:#475569;margin-top:8px;background:#f8fafc;padding:8px 10px;border-radius:8px;">
-          🔒 <strong>隱私與本地儲存保護</strong>：所有收支、帳戶餘額與台美股明細皆 100% 儲存於本機 IndexedDB，不上傳任何伺服器。更新 GitHub Pages 程式碼後，點擊上方按鈕即可刷新至最新版。
+          🔒 <strong>本機優先 ＋ 端對端加密同步</strong>：日常帳務皆存於本機 IndexedDB 離線秒開；啟用 GitHub 私人庫同步時，資料會先在瀏覽器以 AES-256-GCM 加密為密文才上傳，憑證與密碼絕不上傳雲端。
         </div>
+      </div>
+
+      <div class="ipad-two-col">
+      <div class="ipad-col">
+      <div class="card" id="settings-sync-card" style="border-top:3px solid #10b981;">
+        <div class="card-title">
+          <span>☁️ iPhone / iPad 跨裝置加密同步（GitHub 私人庫）</span>
+          <span id="sync-card-badge" class="badge badge-gray">尚未設定</span>
+        </div>
+
+        <div class="sync-status-banner">
+          <div>
+            <div style="font-weight:700;color:var(--text);" id="sync-status-text">尚未綁定 GitHub 私人儲存庫</div>
+            <div style="font-size:11px;color:var(--text-muted);margin-top:2px;" id="sync-last-time">設定完成後可於 iPhone 與 iPad 自動雙向同步</div>
+          </div>
+          <button type="button" id="btn-sync-now" class="btn btn-primary" onclick="syncWithCloud({ silent: false, reason: 'manual' })">🔄 立即同步</button>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <div style="font-size:12.5px;font-weight:700;">自動同步（開啟自動拉取 ＋ 編輯後自動上傳）</div>
+            <div style="font-size:11px;color:var(--text-muted);">返回前景自動拉取最新資料，記帳修改後 5 秒自動加密上傳</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="sync-auto-toggle" checked onchange="onToggleAutoSync()" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>GitHub 帳號 (Owner，非 Email)</label>
+            <input type="text" id="sync-owner" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 your-username" />
+          </div>
+          <div class="form-group">
+            <label>私人儲存庫名稱 (Private Repo)</label>
+            <input type="text" id="sync-repo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 smart-ledger-data" />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label>分支名稱 (Branch)</label>
+            <input type="text" id="sync-branch" value="main" autocomplete="off" autocapitalize="off" />
+          </div>
+          <div class="form-group">
+            <label>同步檔案路徑</label>
+            <input type="text" id="sync-path" value="smart-ledger-sync.json" autocomplete="off" autocapitalize="off" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Fine-grained PAT 權杖（僅限本機儲存，不寫入備份檔）</label>
+          <input type="password" id="sync-token" autocomplete="off" placeholder="貼上 github_pat_...（需授權 Contents: Read and write）" />
+        </div>
+
+        <div class="form-group">
+          <label>端對端加密密碼（iPhone 與 iPad 須設為相同密碼）</label>
+          <input type="password" id="sync-passphrase" autocomplete="off" placeholder="請設定高強度專屬密碼並存進 Apple 密碼 App" />
+        </div>
+
+        <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px;">
+          <button type="button" class="btn btn-primary" onclick="saveSyncSettings(true)">💾 儲存並立即同步</button>
+          <button type="button" class="btn" onclick="copyPairingCode()">📋 複製配對碼（給 iPad）</button>
+          <button type="button" class="btn" onclick="openPairingModal()">📥 貼上配對碼</button>
+        </div>
+
+        <details style="font-size:12px;color:#475569;">
+          <summary style="cursor:pointer;font-weight:600;color:#2563eb;">進階維護與首次設定說明（強制覆蓋／清除憑證）</summary>
+          <ol style="padding-left:18px;margin:8px 0;line-height:1.6;">
+            <li>至 GitHub 新建一個 <strong>Private（私人）</strong>儲存庫（例如 <code>smart-ledger-data</code>），勾選 Add a README file。</li>
+            <li>前往 GitHub <strong>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</strong>，於 Repository access 選擇 <strong>Only select repositories</strong> 並勾選剛建的私人庫，在 Permissions → Repository permissions 將 <strong>Contents</strong> 設為 <strong>Read and write</strong>。</li>
+            <li>將帳號、私人庫名、Token 與自訂加密密碼填入上方並按「儲存並立即同步」，再用「複製配對碼」透過通用剪貼簿貼到 iPad 即可完成雙機綁定。</li>
+          </ol>
+          <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;">
+            <button type="button" class="btn" onclick="testGitHubSyncConnection()">🔍 測試連線</button>
+            <button type="button" class="btn btn-danger" onclick="forcePushLocalToCloud()">⬆️ 以本機強制覆蓋雲端</button>
+            <button type="button" class="btn" onclick="clearLocalSyncConfig()">🧹 清除本機同步設定</button>
+          </div>
+        </details>
       </div>
 
       <div class="card" id="settings-accounts-card">
@@ -879,6 +1085,8 @@
         </div>
       </div>
 
+      </div>
+      <div class="ipad-col">
       <div class="card">
         <div class="card-title">
           <span>🎨 投資損益漲跌配色慣例</span>
@@ -966,29 +1174,34 @@
         <input type="file" id="import-json-file" accept=".json" style="display:none;" onchange="importJsonBackup(event)" />
       </div>
 
+      </div>
+      </div>
+
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v2.4.0</span> • Local-First Offline PWA
+        智慧記帳本 <span id="app-version-footer">v3.0.0</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
   </div>
 
   <nav class="bottom-nav">
-    <button class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
-      <span class="nav-icon">📊</span><span>總覽</span>
-    </button>
-    <button class="nav-item" data-view="portfolio" onclick="switchView('portfolio')">
-      <span class="nav-icon">📈</span><span>投資庫存</span>
-    </button>
-    <button class="nav-item" data-view="trends" onclick="switchView('trends')">
-      <span class="nav-icon">📉</span><span>資產趨勢</span>
-    </button>
-    <button class="nav-item" data-view="transactions" onclick="switchView('transactions')">
-      <span class="nav-icon">🧾</span><span>交易明細</span>
-    </button>
-    <button class="nav-item" data-view="settings" onclick="switchView('settings')">
-      <span class="nav-icon">⚙️</span><span>設定</span>
-    </button>
+    <div class="bottom-nav-inner">
+      <button class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
+        <span class="nav-icon">📊</span><span>總覽</span>
+      </button>
+      <button class="nav-item" data-view="portfolio" onclick="switchView('portfolio')">
+        <span class="nav-icon">📈</span><span>投資庫存</span>
+      </button>
+      <button class="nav-item" data-view="trends" onclick="switchView('trends')">
+        <span class="nav-icon">📉</span><span>資產趨勢</span>
+      </button>
+      <button class="nav-item" data-view="transactions" onclick="switchView('transactions')">
+        <span class="nav-icon">🧾</span><span>交易明細</span>
+      </button>
+      <button class="nav-item" data-view="settings" onclick="switchView('settings')">
+        <span class="nav-icon">⚙️</span><span>設定</span>
+      </button>
+    </div>
   </nav>
 
   <!-- 記一筆 Modal -->
@@ -1330,8 +1543,28 @@
     </div>
   </div>
 
+  <!-- 貼上跨裝置配對碼 Modal -->
+  <div id="pairing-modal" class="modal-backdrop" onclick="if(event.target===this) closePairingModal()">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2>📥 匯入跨裝置同步配對碼</h2>
+        <button class="close-btn" onclick="closePairingModal()">✕</button>
+      </div>
+      <p style="font-size:12px;color:var(--text-muted);margin-top:0;">
+        請先在另一台已設定好的裝置（例如 iPhone）點擊「📋 複製配對碼」，再利用 Apple 通用剪貼簿貼入下方欄位，即可一次套用 GitHub 私人庫、Token、加密密碼與報價 Worker 網址。
+      </p>
+      <div class="form-group">
+        <textarea id="pairing-code-input" rows="4" placeholder="貼上以 SLSYNC1: 開頭的配對碼..."></textarea>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn" style="flex:1;justify-content:center;padding:10px;" onclick="readPairingFromClipboard()">📋 自動貼上</button>
+        <button type="button" class="btn btn-primary" style="flex:2;justify-content:center;padding:10px;font-size:14px;" onclick="applyPairingCode()">套用並立即同步</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    const APP_VERSION = "v2.4.0";
+    const APP_VERSION = "v3.0.0";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -2025,12 +2258,24 @@ export default {
 
     // 全域狀態
     let db = null;
+    const DEMO_EPOCH = "2000-01-01T00:00:00.000Z";
+    const SYNCED_SETTING_KEYS = [
+      "twFeeDiscount", "twMinFeeBoard", "twMinFeeOdd",
+      "usFeeRate", "usMinFee", "usSecFeeRate", "usDivTaxRate",
+      "usdTwdRate", "pnlColorMode", "workerUrl", "quoteStatus", "quoteUpdatedAt"
+    ];
+
     let state = {
+      allAccounts: [],
+      allCashTransactions: [],
+      allStockTrades: [],
+      allAssetSnapshots: [],
       accounts: [],
       cashTransactions: [],
       stockTrades: [],
       stockQuotes: {},
       assetSnapshots: [],
+      settingTimestamps: {},
       settings: {
         twFeeDiscount: 0.28,
         twMinFeeBoard: 20,
@@ -2046,6 +2291,25 @@ export default {
         quoteUpdatedAt: ""
       }
     };
+
+    // 嚴格鎖定於本機的同步憑證與狀態（絕不上傳雲端，亦不寫入 JSON 備份檔）
+    let syncMeta = {
+      owner: "",
+      repo: "",
+      branch: "main",
+      path: "smart-ledger-sync.json",
+      token: "",
+      passphrase: "",
+      autoSync: true,
+      remoteSha: "",
+      lastSyncedAt: "",
+      dirty: false,
+      deviceId: ""
+    };
+    let isSyncingNow = false;
+    let lastSyncError = "";
+    let autoPushTimer = null;
+    let lastResumePullMs = 0;
 
     let currentPortfolioMarket = "TW";
     let currentTxFilter = "ALL";
@@ -2072,6 +2336,10 @@ export default {
     function todayStr() {
       const d = new Date();
       return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    }
+
+    function nowIso() {
+      return new Date().toISOString();
     }
 
     function genId(prefix) {
@@ -2109,7 +2377,7 @@ export default {
     // IndexedDB 初始化
     function openDatabase() {
       return new Promise((resolve, reject) => {
-        const req = indexedDB.open("SmartLedgerDB_v2", 2);
+        const req = indexedDB.open("SmartLedgerDB_v2", 3);
         req.onupgradeneeded = (e) => {
           const idb = e.target.result;
           if (!idb.objectStoreNames.contains("accounts")) idb.createObjectStore("accounts", { keyPath: "id" });
@@ -2118,6 +2386,7 @@ export default {
           if (!idb.objectStoreNames.contains("stock_quotes")) idb.createObjectStore("stock_quotes", { keyPath: "key" });
           if (!idb.objectStoreNames.contains("settings")) idb.createObjectStore("settings", { keyPath: "key" });
           if (!idb.objectStoreNames.contains("asset_snapshots")) idb.createObjectStore("asset_snapshots", { keyPath: "date" });
+          if (!idb.objectStoreNames.contains("sync_meta")) idb.createObjectStore("sync_meta", { keyPath: "key" });
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
@@ -2215,31 +2484,104 @@ export default {
           netWorthTwd: Math.round(132000 + 127200 + (2950 + 2340) * 32.40), source: "MANUAL", note: "範例歷史月底快照"
         }
       ];
-      for (const a of demoAccounts) await idbPut("accounts", a);
-      for (const c of demoCash) await idbPut("cash_transactions", c);
-      for (const tr of demoTrades) await idbPut("stock_trades", tr);
-      for (const q of demoQuotes) await idbPut("stock_quotes", q);
-      for (const s of demoSnapshots) await idbPut("asset_snapshots", s);
+      for (const a of demoAccounts) await idbPut("accounts", { ...a, updatedAt: DEMO_EPOCH, deletedAt: null });
+      for (const c of demoCash) await idbPut("cash_transactions", { ...c, updatedAt: DEMO_EPOCH, deletedAt: null });
+      for (const tr of demoTrades) await idbPut("stock_trades", { ...tr, updatedAt: DEMO_EPOCH, deletedAt: null });
+      for (const q of demoQuotes) await idbPut("stock_quotes", { ...q, updatedAtIso: DEMO_EPOCH });
+      for (const s of demoSnapshots) await idbPut("asset_snapshots", { ...s, updatedAt: DEMO_EPOCH, deletedAt: null });
+    }
+
+    function rebuildActiveState() {
+      state.accounts = state.allAccounts.filter(a => a && !a.deletedAt);
+      state.cashTransactions = state.allCashTransactions.filter(c => c && !c.deletedAt);
+      state.stockTrades = state.allStockTrades.filter(t => t && !t.deletedAt);
+      state.assetSnapshots = state.allAssetSnapshots
+        .filter(s => s && s.date && !s.deletedAt)
+        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    }
+
+    async function saveSetting(key, value, customTs) {
+      const ts = customTs || nowIso();
+      state.settings[key] = value;
+      state.settingTimestamps[key] = ts;
+      await idbPut("settings", { key, value, updatedAt: ts });
+    }
+
+    async function saveSyncMetaKey(key, value) {
+      syncMeta[key] = value;
+      await idbPut("sync_meta", { key, value });
+    }
+
+    function getDefaultDeviceId() {
+      const ua = navigator.userAgent || "";
+      const prefix = /iPad|Macintosh/i.test(ua) && navigator.maxTouchPoints > 1 ? "iPad" : (/iPhone/i.test(ua) ? "iPhone" : "Web");
+      return `${prefix}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    }
+
+    async function loadSyncMeta() {
+      const arr = await idbGetAll("sync_meta");
+      arr.forEach(item => {
+        if (item && item.key in syncMeta) syncMeta[item.key] = item.value;
+      });
+      if (!syncMeta.branch) syncMeta.branch = "main";
+      if (!syncMeta.path) syncMeta.path = "smart-ledger-sync.json";
+      if (typeof syncMeta.autoSync !== "boolean") syncMeta.autoSync = true;
+      if (!syncMeta.deviceId) {
+        await saveSyncMetaKey("deviceId", getDefaultDeviceId());
+      }
     }
 
     async function loadAllState() {
-      let accounts = await idbGetAll("accounts");
-      if (accounts.length === 0) {
+      await loadSyncMeta();
+      let allAccounts = await idbGetAll("accounts");
+      if (allAccounts.length === 0) {
         await seedInitialData();
-        accounts = await idbGetAll("accounts");
+        allAccounts = await idbGetAll("accounts");
       }
-      state.accounts = accounts;
-      state.cashTransactions = await idbGetAll("cash_transactions");
-      state.stockTrades = await idbGetAll("stock_trades");
+
+      const fallbackTs = nowIso();
+      const ensureTs = async (store, list) => {
+        const out = [];
+        for (const item of list) {
+          if (!item) continue;
+          if (!item.updatedAt) {
+            const migrated = { ...item, updatedAt: fallbackTs, deletedAt: item.deletedAt || null };
+            await idbPut(store, migrated);
+            out.push(migrated);
+          } else {
+            out.push(item);
+          }
+        }
+        return out;
+      };
+
+      state.allAccounts = await ensureTs("accounts", allAccounts);
+      state.allCashTransactions = await ensureTs("cash_transactions", await idbGetAll("cash_transactions"));
+      state.allStockTrades = await ensureTs("stock_trades", await idbGetAll("stock_trades"));
+      state.allAssetSnapshots = await ensureTs("asset_snapshots", (await idbGetAll("asset_snapshots")).filter(s => s && s.date));
+
       const quotesArr = await idbGetAll("stock_quotes");
       state.stockQuotes = {};
-      quotesArr.forEach(q => { state.stockQuotes[q.key] = q; });
+      for (const q of quotesArr) {
+        if (!q || !q.key) continue;
+        if (!q.updatedAtIso) {
+          const mq = { ...q, updatedAtIso: fallbackTs };
+          await idbPut("stock_quotes", mq);
+          state.stockQuotes[q.key] = mq;
+        } else {
+          state.stockQuotes[q.key] = q;
+        }
+      }
+
       const settingsArr = await idbGetAll("settings");
-      settingsArr.forEach(s => { state.settings[s.key] = s.value; });
-      const snapsArr = await idbGetAll("asset_snapshots");
-      state.assetSnapshots = snapsArr
-        .filter(s => s && s.date)
-        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      state.settingTimestamps = {};
+      settingsArr.forEach(s => {
+        if (!s || !s.key) return;
+        state.settings[s.key] = s.value;
+        state.settingTimestamps[s.key] = s.updatedAt || "2020-01-01T00:00:00.000Z";
+      });
+
+      rebuildActiveState();
     }
 
     // 計算各帳戶即時餘額（連動日常收支、跨幣別轉帳、台美股交割）
@@ -2642,8 +2984,8 @@ export default {
     }
 
     async function setPnlColorMode(mode) {
-      state.settings.pnlColorMode = mode;
-      await idbPut("settings", { key: "pnlColorMode", value: mode });
+      await saveSetting("pnlColorMode", mode);
+      markDirtyAndScheduleSync();
       refreshAllViews();
       const desc = {
         AUTO: "已切換為「台股紅漲綠跌／美股綠漲紅跌」",
@@ -2765,10 +3107,11 @@ export default {
       }
       const key = `${market}_${symbol}`;
       const prev = state.stockQuotes[key] || { key, market, symbol, name: symbol };
-      const updated = { ...prev, currentPrice: val, updatedAt: todayStr() };
+      const updated = { ...prev, currentPrice: val, updatedAt: todayStr(), updatedAtIso: nowIso() };
       state.stockQuotes[key] = updated;
       await idbPut("stock_quotes", updated);
       await syncTodayAutoSnapshot(false);
+      markDirtyAndScheduleSync();
       refreshAllViews();
       showToast(`已更新 ${symbol} 現價為 ${val}`);
     }
@@ -2832,11 +3175,12 @@ export default {
         const nowStr = new Date().toLocaleTimeString("zh-TW", { hour12: false });
         let count = 0;
 
+        const tsIso = nowIso();
         if (data.tw) {
           for (const [sym, info] of Object.entries(data.tw)) {
             if (info && Number(info.price) > 0) {
               const key = `TW_${sym.toUpperCase()}`;
-              const item = { key, market: "TW", symbol: sym.toUpperCase(), name: info.name || sym, currentPrice: Number(info.price), prevClose: Number(info.prevClose || info.price), updatedAt: nowStr };
+              const item = { key, market: "TW", symbol: sym.toUpperCase(), name: info.name || sym, currentPrice: Number(info.price), prevClose: Number(info.prevClose || info.price), updatedAt: nowStr, updatedAtIso: tsIso };
               state.stockQuotes[key] = item;
               await idbPut("stock_quotes", item);
               count++;
@@ -2848,7 +3192,7 @@ export default {
             if (info && Number(info.price) > 0) {
               const key = `US_${sym.toUpperCase()}`;
               const prev = state.stockQuotes[key] || {};
-              const item = { key, market: "US", symbol: sym.toUpperCase(), name: prev.name || sym, currentPrice: Number(info.price), prevClose: Number(info.prevClose || info.price), updatedAt: nowStr };
+              const item = { key, market: "US", symbol: sym.toUpperCase(), name: prev.name || sym, currentPrice: Number(info.price), prevClose: Number(info.prevClose || info.price), updatedAt: nowStr, updatedAtIso: tsIso };
               state.stockQuotes[key] = item;
               await idbPut("stock_quotes", item);
               count++;
@@ -2856,17 +3200,15 @@ export default {
           }
         }
         if (data.fx && Number(data.fx.USD_TWD) > 0) {
-          state.settings.usdTwdRate = Number(data.fx.USD_TWD);
-          await idbPut("settings", { key: "usdTwdRate", value: state.settings.usdTwdRate });
+          await saveSetting("usdTwdRate", Number(data.fx.USD_TWD), tsIso);
         }
 
-        state.settings.quoteStatus = data.twMarketStatus === "LIVE" ? "LIVE" : "CLOSED";
-        state.settings.quoteUpdatedAt = `${todayStr()} ${nowStr}`;
-        await idbPut("settings", { key: "quoteStatus", value: state.settings.quoteStatus });
-        await idbPut("settings", { key: "quoteUpdatedAt", value: state.settings.quoteUpdatedAt });
+        await saveSetting("quoteStatus", data.twMarketStatus === "LIVE" ? "LIVE" : "CLOSED", tsIso);
+        await saveSetting("quoteUpdatedAt", `${todayStr()} ${nowStr}`, tsIso);
 
         succeeded = true;
         await syncTodayAutoSnapshot(false);
+        markDirtyAndScheduleSync();
         refreshAllViews();
         showToast(count > 0
           ? `同步成功！更新 ${count} 檔報價與匯率 (${state.settings.usdTwdRate})`
@@ -2907,19 +3249,17 @@ export default {
           const delta = (Math.random() - 0.45) * 0.03; // -1.35% ~ +1.65%
           const newPrice = Number((h.currentPrice * (1 + delta)).toFixed(2));
           const key = `${mkt}_${h.symbol}`;
-          const item = { key, market: mkt, symbol: h.symbol, name: h.name, currentPrice: newPrice, prevClose: h.currentPrice, updatedAt: nowStr };
+          const item = { key, market: mkt, symbol: h.symbol, name: h.name, currentPrice: newPrice, prevClose: h.currentPrice, updatedAt: nowStr, updatedAtIso: nowIso() };
           state.stockQuotes[key] = item;
           await idbPut("stock_quotes", item);
         }
       }
       const fxDelta = (Math.random() - 0.5) * 0.16;
-      state.settings.usdTwdRate = Number(((Number(state.settings.usdTwdRate) || 32.45) + fxDelta).toFixed(2));
-      state.settings.quoteStatus = "LIVE";
-      state.settings.quoteUpdatedAt = `${todayStr()} ${nowStr}（模擬）`;
-      await idbPut("settings", { key: "usdTwdRate", value: state.settings.usdTwdRate });
-      await idbPut("settings", { key: "quoteStatus", value: "LIVE" });
-      await idbPut("settings", { key: "quoteUpdatedAt", value: state.settings.quoteUpdatedAt });
+      await saveSetting("usdTwdRate", Number(((Number(state.settings.usdTwdRate) || 32.45) + fxDelta).toFixed(2)));
+      await saveSetting("quoteStatus", "LIVE");
+      await saveSetting("quoteUpdatedAt", `${todayStr()} ${nowStr}（模擬）`);
       await syncTodayAutoSnapshot(false);
+      markDirtyAndScheduleSync();
       refreshAllViews();
       showToast(`已模擬更新台美股報價與匯率 (${state.settings.usdTwdRate})`);
     }
@@ -2947,7 +3287,7 @@ export default {
           const price = parseFloat(match[1].replace(/,/g, ""));
           if (price > 0) {
             const key = `${h.market}_${h.symbol}`;
-            const item = { key, market: h.market, symbol: h.symbol, name: h.name, currentPrice: price, prevClose: h.currentPrice, updatedAt: nowStr };
+            const item = { key, market: h.market, symbol: h.symbol, name: h.name, currentPrice: price, prevClose: h.currentPrice, updatedAt: nowStr, updatedAtIso: nowIso() };
             state.stockQuotes[key] = item;
             await idbPut("stock_quotes", item);
             updatedCount++;
@@ -2955,7 +3295,10 @@ export default {
         }
       }
       closeBatchModal();
-      await syncTodayAutoSnapshot(false);
+      if (updatedCount > 0) {
+        await syncTodayAutoSnapshot(false);
+        markDirtyAndScheduleSync();
+      }
       refreshAllViews();
       showToast(updatedCount > 0 ? `已自動更新 ${updatedCount} 檔標的價格` : "未比對到符合的庫存代號與價格");
     }
@@ -3001,14 +3344,21 @@ export default {
 
     async function deleteRecord(store, id, closeDetail) {
       if (!confirm("確定要刪除這筆紀錄嗎？相關帳戶餘額與庫存將會自動重算。")) return;
-      await idbDelete(store, id);
-      if (store === "cash_transactions") {
-        state.cashTransactions = state.cashTransactions.filter(x => x.id !== id);
+      const ts = nowIso();
+      const targetList = store === "cash_transactions" ? state.allCashTransactions : state.allStockTrades;
+      const existing = targetList.find(x => x.id === id);
+      if (existing) {
+        const tomb = { ...existing, deletedAt: ts, updatedAt: ts };
+        const idx = targetList.findIndex(x => x.id === id);
+        if (idx >= 0) targetList[idx] = tomb;
+        await idbPut(store, tomb);
       } else {
-        state.stockTrades = state.stockTrades.filter(x => x.id !== id);
+        await idbDelete(store, id);
       }
+      rebuildActiveState();
       if (closeDetail) document.getElementById("detail-modal").classList.remove("open");
       await syncTodayAutoSnapshot(false);
+      markDirtyAndScheduleSync();
       refreshAllViews();
       showToast("已刪除紀錄並重算帳務");
     }
@@ -3305,8 +3655,7 @@ export default {
           fxRate = fromAcc.currency === "TWD" ? Number((fromAmt / toAmt).toFixed(4)) : Number((toAmt / fromAmt).toFixed(4));
           // 僅在新增換匯時順便更新最新參考匯率，避免修改歷史換匯覆蓋目前匯率
           if (!isEdit && fxRate > 20 && fxRate < 50) {
-            state.settings.usdTwdRate = Number(fxRate.toFixed(2));
-            await idbPut("settings", { key: "usdTwdRate", value: state.settings.usdTwdRate });
+            await saveSetting("usdTwdRate", Number(fxRate.toFixed(2)));
           }
         }
 
@@ -3342,18 +3691,18 @@ export default {
         };
       }
 
-      if (isEdit) {
-        const idx = state.cashTransactions.findIndex(x => x.id === entryId);
-        if (idx >= 0) state.cashTransactions[idx] = entry;
-        else state.cashTransactions.push(entry);
-      } else {
-        state.cashTransactions.push(entry);
-      }
+      entry.updatedAt = nowIso();
+      entry.deletedAt = null;
+      const allIdx = state.allCashTransactions.findIndex(x => x.id === entryId);
+      if (allIdx >= 0) state.allCashTransactions[allIdx] = entry;
+      else state.allCashTransactions.push(entry);
       await idbPut("cash_transactions", entry);
+      rebuildActiveState();
 
       resetEntryFormFields();
       closeEntryModal();
       await syncTodayAutoSnapshot(false);
+      markDirtyAndScheduleSync();
       refreshAllViews();
       showToast(isEdit ? "已更新交易紀錄並重算餘額！" : "已儲存紀錄！");
     }
@@ -3541,19 +3890,19 @@ export default {
         note: document.getElementById("stk-note").value.trim()
       };
 
-      if (isEdit) {
-        const idx = state.stockTrades.findIndex(x => x.id === tradeId);
-        if (idx >= 0) state.stockTrades[idx] = trade;
-        else state.stockTrades.push(trade);
-      } else {
-        state.stockTrades.push(trade);
-      }
+      const ts = nowIso();
+      trade.updatedAt = ts;
+      trade.deletedAt = null;
+      const allIdx = state.allStockTrades.findIndex(x => x.id === tradeId);
+      if (allIdx >= 0) state.allStockTrades[allIdx] = trade;
+      else state.allStockTrades.push(trade);
       await idbPut("stock_trades", trade);
+      rebuildActiveState();
 
       // 若該標的尚無報價快取且有成交價，自動建立基準現價
       const qKey = `${mkt}_${symbol}`;
       if (!state.stockQuotes[qKey] && price > 0 && (tradeType === "BUY" || tradeType === "SELL")) {
-        const qItem = { key: qKey, market: mkt, symbol, name, currentPrice: price, prevClose: price, updatedAt: trade.date };
+        const qItem = { key: qKey, market: mkt, symbol, name, currentPrice: price, prevClose: price, updatedAt: trade.date, updatedAtIso: ts };
         state.stockQuotes[qKey] = qItem;
         await idbPut("stock_quotes", qItem);
       }
@@ -3562,6 +3911,7 @@ export default {
       closeEntryModal();
       setPortfolioMarket(mkt);
       await syncTodayAutoSnapshot(false);
+      markDirtyAndScheduleSync();
       refreshAllViews();
       showToast(isEdit
         ? `已更新${mkt === "US" ? "複委託美股" : "台股"}紀錄並重算庫存與交割餘額！`
@@ -3593,6 +3943,7 @@ export default {
       document.getElementById("set-usd-twd").value = state.settings.usdTwdRate ?? 32.45;
       document.getElementById("set-worker-url").value = state.settings.workerUrl || "";
       document.getElementById("worker-code-preview").textContent = WORKER_TEMPLATE_CODE;
+      renderSyncSettingsUI();
       renderSettingsAccountsList();
     }
 
@@ -3733,10 +4084,14 @@ export default {
       acc.name = newName;
       acc.type = document.getElementById("edit-acc-type").value;
       acc.initialBalance = Number(newInit.toFixed(2));
+      acc.updatedAt = nowIso();
+      acc.deletedAt = null;
 
       await idbPut("accounts", acc);
+      rebuildActiveState();
       closeEditAccountModal();
       await syncTodayAutoSnapshot(false);
+      markDirtyAndScheduleSync();
       refreshAllViews();
       showToast(`已更新帳戶「${newName}」與餘額`);
     }
@@ -3759,9 +4114,14 @@ export default {
 
       if (!confirm(msg)) return;
 
-      await idbDelete("accounts", accId);
-      state.accounts = state.accounts.filter(a => a.id !== accId);
+      const ts = nowIso();
+      const tomb = { ...acc, deletedAt: ts, updatedAt: ts };
+      const idx = state.allAccounts.findIndex(a => a.id === accId);
+      if (idx >= 0) state.allAccounts[idx] = tomb;
+      await idbPut("accounts", tomb);
+      rebuildActiveState();
       await syncTodayAutoSnapshot(false);
+      markDirtyAndScheduleSync();
       refreshAllViews();
       showToast(`已刪除帳戶「${acc.name}」`);
     }
@@ -3795,10 +4155,12 @@ export default {
       if (!isNaN(twDisc) && twDisc >= 0) state.settings.twFeeDiscount = twDisc;
       if (!isNaN(fx) && fx > 0) state.settings.usdTwdRate = fx;
 
+      const ts = nowIso();
       for (const k of ["usFeeRate", "usMinFee", "usSecFeeRate", "usDivTaxRate", "twFeeDiscount", "usdTwdRate"]) {
-        await idbPut("settings", { key: k, value: state.settings[k] });
+        await saveSetting(k, state.settings[k], ts);
       }
       await syncTodayAutoSnapshot(false);
+      markDirtyAndScheduleSync();
       refreshAllViews();
       showToast("已儲存台北富邦費率與匯率設定");
     }
@@ -3809,9 +4171,9 @@ export default {
       if (val === null) return;
       const num = parseFloat(val);
       if (isNaN(num) || num <= 0) { showToast("請輸入有效匯率"); return; }
-      state.settings.usdTwdRate = num;
-      await idbPut("settings", { key: "usdTwdRate", value: num });
+      await saveSetting("usdTwdRate", num);
       await syncTodayAutoSnapshot(false);
+      markDirtyAndScheduleSync();
       refreshAllViews();
       showToast(`已更新匯率為 1 USD = ${num} TWD`);
     }
@@ -3821,12 +4183,14 @@ export default {
       if (!name) { showToast("請輸入帳戶名稱"); return; }
       const [type, currency] = document.getElementById("new-acc-type").value.split("|");
       const bal = parseFloat(document.getElementById("new-acc-bal").value) || 0;
-      const acc = { id: genId("acc"), name, type, currency, initialBalance: bal };
-      state.accounts.push(acc);
+      const acc = { id: genId("acc"), name, type, currency, initialBalance: bal, updatedAt: nowIso(), deletedAt: null };
+      state.allAccounts.push(acc);
       await idbPut("accounts", acc);
+      rebuildActiveState();
       document.getElementById("new-acc-name").value = "";
       document.getElementById("new-acc-bal").value = "0";
       await syncTodayAutoSnapshot(false);
+      markDirtyAndScheduleSync();
       refreshAllViews();
       showToast(`已新增帳戶「${name} (${currency})」`);
     }
@@ -3837,8 +4201,8 @@ export default {
         showToast("網址格式錯誤，請以 https:// 開頭或留空");
         return;
       }
-      state.settings.workerUrl = url;
-      await idbPut("settings", { key: "workerUrl", value: url });
+      await saveSetting("workerUrl", url);
+      markDirtyAndScheduleSync();
       showToast(url ? "已儲存 Worker 報價網址" : "已清除 Worker 報價網址");
     }
 
@@ -3899,6 +4263,7 @@ export default {
         const d = parsed.data || parsed;
         if (!Array.isArray(d.accounts) || d.accounts.length === 0) throw new Error("格式不符");
 
+        const impTs = nowIso();
         // 先於記憶體中完成驗證與正規化，確認無誤才一次原子寫入 IndexedDB
         const normAccounts = d.accounts.map((a, idx) => ({
           ...a,
@@ -3906,26 +4271,32 @@ export default {
           name: String(a.name || "未命名帳戶"),
           type: a.type || "BANK",
           currency: a.currency || "TWD",
-          initialBalance: Number(a.initialBalance) || 0
+          initialBalance: Number(a.initialBalance) || 0,
+          updatedAt: a.updatedAt || impTs,
+          deletedAt: a.deletedAt || null
         }));
         const normCash = (Array.isArray(d.cashTransactions) ? d.cashTransactions : []).map((c, idx) => ({
           ...c,
           id: c.id || genId("tx_" + idx),
           currency: c.currency || "TWD",
-          amount: Number(c.amount) || 0
+          amount: Number(c.amount) || 0,
+          updatedAt: c.updatedAt || impTs,
+          deletedAt: c.deletedAt || null
         }));
         const normTrades = (Array.isArray(d.stockTrades) ? d.stockTrades : []).map((t, idx) => ({
           ...t,
           id: t.id || genId("tr_" + idx),
           market: t.market || "TW",
-          symbol: String(t.symbol || "").toUpperCase()
+          symbol: String(t.symbol || "").toUpperCase(),
+          updatedAt: t.updatedAt || impTs,
+          deletedAt: t.deletedAt || null
         })).filter(t => t.symbol);
         const rawQuotes = Array.isArray(d.stockQuotes) ? d.stockQuotes : Object.values(d.stockQuotes || {});
         const normQuotes = rawQuotes.filter(q => q && (q.symbol || q.key)).map(q => {
           const mkt = q.market || "TW";
           const sym = String(q.symbol || "").toUpperCase();
           const key = q.key || `${mkt}_${sym}`;
-          return { ...q, market: mkt, symbol: sym || key.split("_").slice(1).join("_"), key };
+          return { ...q, market: mkt, symbol: sym || key.split("_").slice(1).join("_"), key, updatedAtIso: q.updatedAtIso || impTs };
         });
         const normSnapshots = (Array.isArray(d.assetSnapshots) ? d.assetSnapshots : [])
           .filter(s => s && typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date))
@@ -3946,7 +4317,9 @@ export default {
             usDividendsUsd: Number(s.usDividendsUsd) || 0,
             netWorthTwd: Number(s.netWorthTwd) || 0,
             source: s.source === "MANUAL" ? "MANUAL" : "AUTO",
-            note: String(s.note || "")
+            note: String(s.note || ""),
+            updatedAt: s.updatedAt || impTs,
+            deletedAt: s.deletedAt || null
           }));
 
         await new Promise((resolve, reject) => {
@@ -3972,7 +4345,11 @@ export default {
 
           if (d.settings && typeof d.settings === "object") {
             sSet.clear();
-            Object.entries(d.settings).forEach(([k, v]) => sSet.put({ key: k, value: v }));
+            Object.entries(d.settings).forEach(([k, v]) => {
+              if (SYNCED_SETTING_KEYS.includes(k)) {
+                sSet.put({ key: k, value: v, updatedAt: impTs });
+              }
+            });
           }
 
           tx.oncomplete = () => resolve();
@@ -3982,6 +4359,7 @@ export default {
 
         await loadAllState();
         await syncTodayAutoSnapshot(false);
+        markDirtyAndScheduleSync();
         refreshAllViews();
         showToast("已成功還原 JSON 備份資料！");
       } catch (err) {
@@ -4075,18 +4453,20 @@ export default {
     }
 
     function upsertSnapshotInMemory(snap) {
-      const idx = state.assetSnapshots.findIndex(s => s.date === snap.date);
-      if (idx >= 0) state.assetSnapshots[idx] = snap;
-      else state.assetSnapshots.push(snap);
-      state.assetSnapshots.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const idx = state.allAssetSnapshots.findIndex(s => s.date === snap.date);
+      if (idx >= 0) state.allAssetSnapshots[idx] = snap;
+      else state.allAssetSnapshots.push(snap);
+      rebuildActiveState();
     }
 
     async function syncTodayAutoSnapshot(force = false) {
       const today = todayStr();
-      const existing = state.assetSnapshots.find(s => s.date === today);
-      // 若使用者針對今天手動編輯過快照，平時不自動覆蓋；只有手動點「更新今日快照」(force=true) 才覆蓋
-      if (existing && existing.source === "MANUAL" && !force) return;
-      const snap = buildLiveSnapshot(today, "AUTO", existing && existing.note ? existing.note : "");
+      const existing = state.allAssetSnapshots.find(s => s.date === today);
+      // 若使用者針對今天手動編輯或刪除過快照，平時不自動覆蓋；只有手動點「更新今日快照」(force=true) 才覆蓋
+      if (existing && !force && (existing.source === "MANUAL" || existing.deletedAt)) return;
+      const snap = buildLiveSnapshot(today, "AUTO", existing && !existing.deletedAt && existing.note ? existing.note : "");
+      snap.updatedAt = isLocalUntouchedDemo() ? DEMO_EPOCH : nowIso();
+      snap.deletedAt = null;
       upsertSnapshotInMemory(snap);
       await idbPut("asset_snapshots", snap);
     }
@@ -4094,6 +4474,7 @@ export default {
     async function manualUpdateTodaySnapshot() {
       await syncTodayAutoSnapshot(true);
       selectedTrendDate = todayStr();
+      markDirtyAndScheduleSync();
       renderTrends();
       showToast(`已依目前最新帳務更新今日（${todayStr()}）快照`);
     }
@@ -4773,28 +5154,809 @@ export default {
         note
       };
 
-      // 若編輯時更改了日期，先刪舊鍵值
+      const ts = nowIso();
+      snap.updatedAt = ts;
+      snap.deletedAt = null;
+
+      // 若編輯時更改了日期，將舊日期改標記為軟刪除墓碑以便同步移除
       if (origDate && origDate !== date) {
-        await idbDelete("asset_snapshots", origDate);
-        state.assetSnapshots = state.assetSnapshots.filter(s => s.date !== origDate);
+        const oldSnap = state.allAssetSnapshots.find(s => s.date === origDate);
+        if (oldSnap) {
+          const tomb = { ...oldSnap, deletedAt: ts, updatedAt: ts };
+          upsertSnapshotInMemory(tomb);
+          await idbPut("asset_snapshots", tomb);
+        }
       }
 
       upsertSnapshotInMemory(snap);
       await idbPut("asset_snapshots", snap);
       selectedTrendDate = date;
       closeSnapshotModal();
+      markDirtyAndScheduleSync();
       renderTrends();
       showToast(origDate ? `已更新 ${date} 歷史快照` : `已補登 ${date} 歷史快照！`);
     }
 
     async function deleteSnapshot(dateStr) {
       if (!confirm(`確定要刪除 ${dateStr} 的資產快照嗎？（僅刪除趨勢圖節點，不會影響收支與交易明細）`)) return;
-      await idbDelete("asset_snapshots", dateStr);
-      state.assetSnapshots = state.assetSnapshots.filter(s => s.date !== dateStr);
+      const ts = nowIso();
+      const existing = state.allAssetSnapshots.find(s => s.date === dateStr);
+      if (existing) {
+        const tomb = { ...existing, deletedAt: ts, updatedAt: ts };
+        upsertSnapshotInMemory(tomb);
+        await idbPut("asset_snapshots", tomb);
+      }
       if (selectedTrendDate === dateStr) selectedTrendDate = null;
+      markDirtyAndScheduleSync();
       renderTrends();
       showToast(`已刪除 ${dateStr} 快照`);
     }
+
+    // =========================================================
+    // 跨裝置端對端加密同步引擎 — GitHub Private Repo (v3.0.0)
+    // =========================================================
+    const TOMBSTONE_RETENTION_DAYS = 90;
+
+    function isSyncConfigured() {
+      return Boolean(
+        (syncMeta.owner || "").trim() &&
+        (syncMeta.repo || "").trim() &&
+        (syncMeta.token || "").trim() &&
+        (syncMeta.passphrase || "").trim()
+      );
+    }
+
+    function isLocalUntouchedDemo() {
+      const checkAllDemo = (arr) => arr.every(x => !x || x.updatedAt === DEMO_EPOCH);
+      const nonTodaySnaps = state.allAssetSnapshots.filter(s => s && s.date !== todayStr());
+      return (
+        checkAllDemo(state.allAccounts) &&
+        checkAllDemo(state.allCashTransactions) &&
+        checkAllDemo(state.allStockTrades) &&
+        checkAllDemo(nonTodaySnaps)
+      );
+    }
+
+    function uint8ToBase64(bytes) {
+      let binary = "";
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        const sub = bytes.subarray(i, i + chunkSize);
+        binary += String.fromCharCode.apply(null, sub);
+      }
+      return btoa(binary);
+    }
+
+    function base64ToUint8(b64) {
+      const clean = String(b64 || "").replace(/\s+/g, "");
+      const binary = atob(clean);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
+
+    function utf8ToBase64(str) {
+      return uint8ToBase64(new TextEncoder().encode(str));
+    }
+
+    function base64ToUtf8(b64) {
+      return new TextDecoder().decode(base64ToUint8(b64));
+    }
+
+    async function deriveAesKey(passphrase, saltBytes, iterations = 250000) {
+      if (!window.crypto || !window.crypto.subtle) {
+        throw new Error("目前環境不支援 Web Crypto 加密（請透過 HTTPS 網址開啟）");
+      }
+      const keyMaterial = await crypto.subtle.importKey(
+        "raw",
+        new TextEncoder().encode(passphrase),
+        { name: "PBKDF2" },
+        false,
+        ["deriveKey"]
+      );
+      return crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt: saltBytes, iterations, hash: "SHA-256" },
+        keyMaterial,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["encrypt", "decrypt"]
+      );
+    }
+
+    async function encryptSyncPayload(payloadObj, passphrase) {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const iterations = 250000;
+      const key = await deriveAesKey(passphrase, salt, iterations);
+      const plainBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
+      const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plainBytes);
+      return {
+        app: "智慧記帳本",
+        format: "smart-ledger-e2ee-v1",
+        version: APP_VERSION,
+        kdf: "PBKDF2-SHA256",
+        iterations,
+        cipher: "AES-256-GCM",
+        salt: uint8ToBase64(salt),
+        iv: uint8ToBase64(iv),
+        ciphertext: uint8ToBase64(new Uint8Array(cipherBuf)),
+        updatedAt: nowIso(),
+        deviceId: syncMeta.deviceId || "Web"
+      };
+    }
+
+    async function decryptSyncPayload(envelope, passphrase) {
+      if (!envelope || envelope.format !== "smart-ledger-e2ee-v1" || !envelope.salt || !envelope.iv || !envelope.ciphertext) {
+        throw new Error("FORMAT_INVALID");
+      }
+      const salt = base64ToUint8(envelope.salt);
+      const iv = base64ToUint8(envelope.iv);
+      const cipherBytes = base64ToUint8(envelope.ciphertext);
+      const iterations = Number(envelope.iterations) || 250000;
+      const key = await deriveAesKey(passphrase, salt, iterations);
+      try {
+        const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipherBytes);
+        return JSON.parse(new TextDecoder().decode(plainBuf));
+      } catch (e) {
+        throw new Error("WRONG_PASSPHRASE");
+      }
+    }
+
+    function buildSyncPayloadObject() {
+      const syncedSettings = {};
+      SYNCED_SETTING_KEYS.forEach(k => {
+        if (state.settings[k] !== undefined) {
+          syncedSettings[k] = {
+            value: state.settings[k],
+            updatedAt: state.settingTimestamps[k] || "2020-01-01T00:00:00.000Z"
+          };
+        }
+      });
+      return {
+        schemaVersion: 3,
+        accounts: state.allAccounts,
+        cashTransactions: state.allCashTransactions,
+        stockTrades: state.allStockTrades,
+        stockQuotes: Object.values(state.stockQuotes),
+        assetSnapshots: state.allAssetSnapshots,
+        settings: syncedSettings
+      };
+    }
+
+    function canonicalSyncFingerprint(payload) {
+      const sortBy = (arr, keyFn) => (Array.isArray(arr) ? arr.slice() : []).sort((a, b) => String(keyFn(a)).localeCompare(String(keyFn(b))));
+      const normalized = {
+        accounts: sortBy(payload.accounts, x => x.id),
+        cashTransactions: sortBy(payload.cashTransactions, x => x.id),
+        stockTrades: sortBy(payload.stockTrades, x => x.id),
+        stockQuotes: sortBy(payload.stockQuotes, x => x.key),
+        assetSnapshots: sortBy(payload.assetSnapshots, x => x.date),
+        settings: Object.keys(payload.settings || {}).sort().reduce((acc, k) => {
+          acc[k] = payload.settings[k];
+          return acc;
+        }, {})
+      };
+      return JSON.stringify(normalized);
+    }
+
+    function mergeRecordArrayByKey(localArr, remoteArr, keyField, pruneCutoffIso) {
+      const map = new Map();
+      const upsert = (rec) => {
+        if (!rec || !rec[keyField]) return;
+        const k = String(rec[keyField]);
+        const cur = map.get(k);
+        if (!cur) {
+          map.set(k, { ...rec });
+          return;
+        }
+        const curTs = String(cur.updatedAt || "");
+        const incTs = String(rec.updatedAt || "");
+        if (incTs > curTs) {
+          map.set(k, { ...rec });
+        } else if (incTs === curTs && rec.deletedAt && !cur.deletedAt) {
+          map.set(k, { ...rec });
+        }
+      };
+      (localArr || []).forEach(upsert);
+      (remoteArr || []).forEach(upsert);
+
+      const out = [];
+      for (const rec of map.values()) {
+        if (rec.deletedAt && String(rec.deletedAt) < pruneCutoffIso) continue;
+        out.push(rec);
+      }
+      return out;
+    }
+
+    function mergeQuotesArray(localArr, remoteArr) {
+      const map = new Map();
+      const upsert = (q) => {
+        if (!q || !q.key) return;
+        const cur = map.get(q.key);
+        if (!cur) {
+          map.set(q.key, { ...q });
+          return;
+        }
+        const curTs = String(cur.updatedAtIso || cur.updatedAt || "");
+        const incTs = String(q.updatedAtIso || q.updatedAt || "");
+        if (incTs > curTs) map.set(q.key, { ...q });
+      };
+      (localArr || []).forEach(upsert);
+      (remoteArr || []).forEach(upsert);
+      return Array.from(map.values());
+    }
+
+    function mergeSnapshotsArray(localArr, remoteArr, pruneCutoffIso) {
+      const today = todayStr();
+      const map = new Map();
+      const upsert = (s) => {
+        if (!s || !s.date) return;
+        const cur = map.get(s.date);
+        if (!cur) {
+          map.set(s.date, { ...s });
+          return;
+        }
+        // 今日快照特別規則：手動快照優先保留；若皆為自動快照，合併後將由本地最新帳務重算
+        if (s.date === today) {
+          const curManual = cur.source === "MANUAL" || Boolean(cur.deletedAt);
+          const incManual = s.source === "MANUAL" || Boolean(s.deletedAt);
+          if (incManual && !curManual) {
+            map.set(s.date, { ...s });
+            return;
+          }
+          if (curManual && !incManual) return;
+        }
+        const curTs = String(cur.updatedAt || "");
+        const incTs = String(s.updatedAt || "");
+        if (incTs > curTs) {
+          map.set(s.date, { ...s });
+        } else if (incTs === curTs && s.deletedAt && !cur.deletedAt) {
+          map.set(s.date, { ...s });
+        }
+      };
+      (localArr || []).forEach(upsert);
+      (remoteArr || []).forEach(upsert);
+
+      const out = [];
+      for (const rec of map.values()) {
+        if (rec.deletedAt && String(rec.deletedAt) < pruneCutoffIso) continue;
+        out.push(rec);
+      }
+      return out;
+    }
+
+    function mergeSyncedSettings(localSettings, remoteSettings) {
+      const merged = {};
+      SYNCED_SETTING_KEYS.forEach(k => {
+        const loc = localSettings ? localSettings[k] : undefined;
+        const rem = remoteSettings ? remoteSettings[k] : undefined;
+        if (!loc && !rem) return;
+        if (!loc) { merged[k] = rem; return; }
+        if (!rem) { merged[k] = loc; return; }
+        merged[k] = String(rem.updatedAt || "") > String(loc.updatedAt || "") ? rem : loc;
+      });
+      return merged;
+    }
+
+    function mergeFullPayloads(localPayload, remotePayload, adoptRemoteDirectly = false) {
+      const pruneDate = new Date(Date.now() - TOMBSTONE_RETENTION_DAYS * 86400 * 1000).toISOString();
+      if (adoptRemoteDirectly) {
+        return {
+          schemaVersion: 3,
+          accounts: mergeRecordArrayByKey([], remotePayload.accounts, "id", pruneDate),
+          cashTransactions: mergeRecordArrayByKey([], remotePayload.cashTransactions, "id", pruneDate),
+          stockTrades: mergeRecordArrayByKey([], remotePayload.stockTrades, "id", pruneDate),
+          stockQuotes: mergeQuotesArray([], remotePayload.stockQuotes),
+          assetSnapshots: mergeSnapshotsArray([], remotePayload.assetSnapshots, pruneDate),
+          settings: mergeSyncedSettings({}, remotePayload.settings)
+        };
+      }
+      return {
+        schemaVersion: 3,
+        accounts: mergeRecordArrayByKey(localPayload.accounts, remotePayload.accounts, "id", pruneDate),
+        cashTransactions: mergeRecordArrayByKey(localPayload.cashTransactions, remotePayload.cashTransactions, "id", pruneDate),
+        stockTrades: mergeRecordArrayByKey(localPayload.stockTrades, remotePayload.stockTrades, "id", pruneDate),
+        stockQuotes: mergeQuotesArray(localPayload.stockQuotes, remotePayload.stockQuotes),
+        assetSnapshots: mergeSnapshotsArray(localPayload.assetSnapshots, remotePayload.assetSnapshots, pruneDate),
+        settings: mergeSyncedSettings(localPayload.settings, remotePayload.settings)
+      };
+    }
+
+    async function persistMergedPayloadToIDB(merged) {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(["accounts", "cash_transactions", "stock_trades", "stock_quotes", "asset_snapshots", "settings"], "readwrite");
+        const sAcc = tx.objectStore("accounts");
+        const sCash = tx.objectStore("cash_transactions");
+        const sTrade = tx.objectStore("stock_trades");
+        const sQuote = tx.objectStore("stock_quotes");
+        const sSnap = tx.objectStore("asset_snapshots");
+        const sSet = tx.objectStore("settings");
+
+        sAcc.clear();
+        sCash.clear();
+        sTrade.clear();
+        sQuote.clear();
+        sSnap.clear();
+
+        (merged.accounts || []).forEach(a => sAcc.put(a));
+        (merged.cashTransactions || []).forEach(c => sCash.put(c));
+        (merged.stockTrades || []).forEach(t => sTrade.put(t));
+        (merged.stockQuotes || []).forEach(q => sQuote.put(q));
+        (merged.assetSnapshots || []).forEach(s => sSnap.put(s));
+
+        if (merged.settings && typeof merged.settings === "object") {
+          Object.entries(merged.settings).forEach(([k, obj]) => {
+            if (SYNCED_SETTING_KEYS.includes(k) && obj && obj.value !== undefined) {
+              sSet.put({ key: k, value: obj.value, updatedAt: obj.updatedAt || nowIso() });
+            }
+          });
+        }
+
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error("本機寫入中止"));
+      });
+    }
+
+    function getGitHubContentApiUrl() {
+      const owner = encodeURIComponent(syncMeta.owner.trim());
+      const repo = encodeURIComponent(syncMeta.repo.trim());
+      const cleanPath = (syncMeta.path || "smart-ledger-sync.json").trim().replace(/^\/+/, "");
+      const encodedPath = cleanPath.split("/").map(encodeURIComponent).join("/");
+      return `https://api.github.com/repos/${owner}/${repo}/contents/${encodedPath}`;
+    }
+
+    function getGitHubHeaders() {
+      return {
+        "Authorization": `Bearer ${syncMeta.token.trim()}`,
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28"
+      };
+    }
+
+    async function fetchRemoteGitHubFile() {
+      const branch = encodeURIComponent((syncMeta.branch || "main").trim());
+      const url = `${getGitHubContentApiUrl()}?ref=${branch}&_t=${Date.now()}`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      try {
+        const resp = await fetch(url, { headers: getGitHubHeaders(), cache: "no-store", signal: controller.signal });
+        if (resp.status === 404) return { exists: false, sha: "", envelope: null };
+        if (resp.status === 401) throw new Error("AUTH_401");
+        if (resp.status === 403) throw new Error("PERM_403");
+        if (!resp.ok) throw new Error(`HTTP_${resp.status}`);
+        const data = await resp.json();
+        const rawText = base64ToUtf8(data.content || "");
+        const envelope = JSON.parse(rawText);
+        return { exists: true, sha: data.sha || "", envelope };
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function putRemoteGitHubFile(envelopeObj, sha) {
+      const url = getGitHubContentApiUrl();
+      const body = {
+        message: `sync: 智慧記帳本 ${todayStr()} (${syncMeta.deviceId || "Web"})`,
+        content: utf8ToBase64(JSON.stringify(envelopeObj, null, 2)),
+        branch: (syncMeta.branch || "main").trim()
+      };
+      if (sha) body.sha = sha;
+
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 15000);
+      try {
+        const resp = await fetch(url, {
+          method: "PUT",
+          headers: { ...getGitHubHeaders(), "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: controller.signal
+        });
+        if (resp.status === 409) throw new Error("CONFLICT_409");
+        if (resp.status === 401) throw new Error("AUTH_401");
+        if (resp.status === 403) throw new Error("PERM_403");
+        if (resp.status === 404) throw new Error("REPO_404");
+        if (!resp.ok) throw new Error(`HTTP_${resp.status}`);
+        const data = await resp.json();
+        return data?.content?.sha || "";
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function formatSyncErrorMessage(err) {
+      const msg = (err && err.message) || "";
+      if (err && err.name === "AbortError") return "連線 GitHub 逾時（超過 15 秒），請稍後再試";
+      if (msg === "AUTH_401") return "GitHub Token 無效或已過期，請重新產生 Fine-grained PAT";
+      if (msg === "PERM_403") return "權限不足，請確認 Token 已授權該私人庫 Contents（Read and write）";
+      if (msg === "REPO_404") return "找不到指定的 GitHub 儲存庫，請檢查帳號與私人庫名稱";
+      if (msg === "WRONG_PASSPHRASE") return "解密失敗：端對端加密密碼不正確，已中止同步（本機資料未受影響）";
+      if (msg === "FORMAT_INVALID") return "雲端檔案格式不符，請確認同步檔案路徑正確";
+      return `同步失敗（${msg || "網路連線異常"}），變更已暫存本機`;
+    }
+
+    function updateSyncStatusUI() {
+      const pill = document.getElementById("header-sync-btn");
+      const badge = document.getElementById("sync-card-badge");
+      const statusText = document.getElementById("sync-status-text");
+      const lastTimeEl = document.getElementById("sync-last-time");
+      const syncBtn = document.getElementById("btn-sync-now");
+
+      const configured = isSyncConfigured();
+      const online = navigator.onLine !== false;
+
+      if (pill) {
+        pill.className = "sync-pill";
+        if (!configured) {
+          pill.textContent = "☁️ 未設定";
+        } else if (isSyncingNow) {
+          pill.textContent = "🔄 同步中";
+          pill.classList.add("state-syncing");
+        } else if (!online) {
+          pill.textContent = "☁️ 離線";
+        } else if (lastSyncError) {
+          pill.textContent = "⚠️ 異常";
+          pill.classList.add("state-error");
+        } else if (syncMeta.dirty) {
+          pill.textContent = "☁️ 待上傳";
+          pill.classList.add("state-dirty");
+        } else {
+          pill.textContent = "☁️ 已同步";
+          pill.classList.add("state-synced");
+        }
+      }
+
+      if (syncBtn) syncBtn.disabled = isSyncingNow;
+
+      if (badge && statusText && lastTimeEl) {
+        if (!configured) {
+          badge.textContent = "尚未設定";
+          badge.className = "badge badge-gray";
+          statusText.textContent = "尚未綁定 GitHub 私人儲存庫";
+          lastTimeEl.textContent = "填入下方資訊或貼上配對碼即可啟用 iPhone / iPad 自動同步";
+        } else if (isSyncingNow) {
+          badge.textContent = "同步中...";
+          badge.className = "badge badge-usd";
+          statusText.textContent = `正在與 ${syncMeta.owner}/${syncMeta.repo} 加密同步...`;
+        } else if (lastSyncError) {
+          badge.textContent = "同步異常";
+          badge.className = "badge badge-twd";
+          statusText.textContent = lastSyncError;
+        } else if (!online) {
+          badge.textContent = "離線暫存";
+          badge.className = "badge badge-gray";
+          statusText.textContent = syncMeta.dirty ? "目前離線，新變更已暫存本機（連網後自動上傳）" : "目前離線，可正常離線記帳";
+        } else if (syncMeta.dirty) {
+          badge.textContent = "待上傳";
+          badge.className = "badge badge-usd";
+          statusText.textContent = syncMeta.autoSync ? "偵測到本機變更，將於數秒內自動加密上傳" : "有尚未上傳的本機變更，請點擊「立即同步」";
+        } else {
+          badge.textContent = "已同步";
+          badge.className = "badge badge-green";
+          statusText.textContent = `已連線至 ${syncMeta.owner}/${syncMeta.repo}（${syncMeta.deviceId}）`;
+        }
+
+        if (configured && syncMeta.lastSyncedAt) {
+          const dt = new Date(syncMeta.lastSyncedAt);
+          const timeStr = isNaN(dt.getTime()) ? syncMeta.lastSyncedAt : dt.toLocaleString("zh-TW", { hour12: false });
+          lastTimeEl.textContent = `最後同步：${timeStr}`;
+        }
+      }
+    }
+
+    function markDirtyAndScheduleSync() {
+      saveSyncMetaKey("dirty", true).catch(() => {});
+      updateSyncStatusUI();
+      if (!isSyncConfigured() || !syncMeta.autoSync || navigator.onLine === false) return;
+      clearTimeout(autoPushTimer);
+      autoPushTimer = setTimeout(() => {
+        syncWithCloud({ silent: true, reason: "auto-edit" });
+      }, 5000);
+    }
+
+    async function syncWithCloud(opts = {}) {
+      const { silent = false, forcePush = false, reason = "manual" } = opts;
+      if (!isSyncConfigured()) {
+        if (!silent) {
+          openSyncSettingsSection();
+          showToast("請先完成 GitHub 私人庫與加密密碼設定");
+        }
+        return false;
+      }
+      if (navigator.onLine === false) {
+        updateSyncStatusUI();
+        if (!silent) showToast("目前離線，變更已暫存於本機");
+        return false;
+      }
+      if (isSyncingNow) return false;
+
+      clearTimeout(autoPushTimer);
+      isSyncingNow = true;
+      lastSyncError = "";
+      updateSyncStatusUI();
+
+      try {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const remote = await fetchRemoteGitHubFile();
+          let remotePayload = null;
+          let remoteFp = "";
+
+          if (remote.exists && !forcePush) {
+            remotePayload = await decryptSyncPayload(remote.envelope, syncMeta.passphrase);
+            remoteFp = canonicalSyncFingerprint(remotePayload);
+          }
+
+          const localPayload = buildSyncPayloadObject();
+          let finalPayload = localPayload;
+
+          if (remote.exists && !forcePush && remotePayload) {
+            const adoptRemote = isLocalUntouchedDemo();
+            const merged = mergeFullPayloads(localPayload, remotePayload, adoptRemote);
+            await persistMergedPayloadToIDB(merged);
+            await loadAllState();
+            // 合併完所有帳戶、交易與股價後，才依最新帳務重算今日自動快照（避免舊機覆蓋新機今日快照）
+            await syncTodayAutoSnapshot(false);
+            finalPayload = buildSyncPayloadObject();
+          }
+
+          const finalFp = canonicalSyncFingerprint(finalPayload);
+          const needPush = forcePush || !remote.exists || finalFp !== remoteFp;
+
+          let newSha = remote.sha;
+          if (needPush) {
+            const encryptedEnv = await encryptSyncPayload(finalPayload, syncMeta.passphrase);
+            try {
+              newSha = await putRemoteGitHubFile(encryptedEnv, remote.sha);
+            } catch (putErr) {
+              if (putErr && putErr.message === "CONFLICT_409" && attempt < 2) {
+                continue; // 雙機同時寫入衝突：自動重拉合併重試
+              }
+              throw putErr;
+            }
+          }
+
+          await saveSyncMetaKey("remoteSha", newSha || "");
+          await saveSyncMetaKey("lastSyncedAt", nowIso());
+          await saveSyncMetaKey("dirty", false);
+          lastResumePullMs = Date.now();
+          lastSyncError = "";
+          refreshAllViews();
+
+          if (!silent) {
+            showToast(needPush
+              ? (forcePush ? "已以本機資料強制覆蓋雲端！" : "雲端加密同步完成！")
+              : "已是最新資料，無需重新上傳！");
+          }
+          return true;
+        }
+        throw new Error("CONFLICT_RETRY_EXCEEDED");
+      } catch (err) {
+        lastSyncError = formatSyncErrorMessage(err);
+        if (!silent || (err && err.message === "WRONG_PASSPHRASE")) {
+          showToast(lastSyncError);
+        }
+        return false;
+      } finally {
+        isSyncingNow = false;
+        updateSyncStatusUI();
+      }
+    }
+
+    function openSyncSettingsSection() {
+      switchView("settings");
+      setTimeout(() => {
+        const card = document.getElementById("settings-sync-card");
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 60);
+    }
+
+    function onHeaderSyncClick() {
+      if (!isSyncConfigured()) {
+        openSyncSettingsSection();
+        return;
+      }
+      syncWithCloud({ silent: false, reason: "header" });
+    }
+
+    function renderSyncSettingsUI() {
+      const ownerEl = document.getElementById("sync-owner");
+      if (!ownerEl) return;
+      ownerEl.value = syncMeta.owner || "";
+      document.getElementById("sync-repo").value = syncMeta.repo || "";
+      document.getElementById("sync-branch").value = syncMeta.branch || "main";
+      document.getElementById("sync-path").value = syncMeta.path || "smart-ledger-sync.json";
+      document.getElementById("sync-token").value = syncMeta.token || "";
+      document.getElementById("sync-passphrase").value = syncMeta.passphrase || "";
+      document.getElementById("sync-auto-toggle").checked = syncMeta.autoSync !== false;
+      updateSyncStatusUI();
+    }
+
+    async function onToggleAutoSync() {
+      const checked = document.getElementById("sync-auto-toggle").checked;
+      await saveSyncMetaKey("autoSync", checked);
+      updateSyncStatusUI();
+      showToast(checked ? "已開啟自動同步（開啟自動拉取＋編輯後自動上傳）" : "已切換為純手動同步模式");
+    }
+
+    async function saveSyncSettings(triggerSyncNow = true) {
+      const owner = document.getElementById("sync-owner").value.trim();
+      const repo = document.getElementById("sync-repo").value.trim();
+      const branch = document.getElementById("sync-branch").value.trim() || "main";
+      const path = (document.getElementById("sync-path").value.trim() || "smart-ledger-sync.json").replace(/^\/+/, "");
+      const token = document.getElementById("sync-token").value.trim();
+      const passphrase = document.getElementById("sync-passphrase").value;
+      const autoSync = document.getElementById("sync-auto-toggle").checked;
+
+      if (!owner || !repo || !token || !passphrase) {
+        showToast("請完整填寫帳號、私人庫名稱、Token 與加密密碼");
+        return;
+      }
+      if (owner.includes("@")) {
+        showToast("GitHub 帳號請填寫使用者名稱（非 Email）");
+        return;
+      }
+
+      await saveSyncMetaKey("owner", owner);
+      await saveSyncMetaKey("repo", repo);
+      await saveSyncMetaKey("branch", branch);
+      await saveSyncMetaKey("path", path);
+      await saveSyncMetaKey("token", token);
+      await saveSyncMetaKey("passphrase", passphrase);
+      await saveSyncMetaKey("autoSync", autoSync);
+      lastSyncError = "";
+      updateSyncStatusUI();
+
+      if (triggerSyncNow) {
+        await syncWithCloud({ silent: false, reason: "save" });
+      } else {
+        showToast("已儲存雲端同步設定");
+      }
+    }
+
+    async function testGitHubSyncConnection() {
+      await saveSyncSettings(false);
+      if (!isSyncConfigured()) return;
+      showToast("正在測試 GitHub 私人庫連線...");
+      try {
+        const res = await fetchRemoteGitHubFile();
+        if (!res.exists) {
+          showToast("連線成功！雲端尚無同步檔，按「立即同步」將自動建立");
+        } else {
+          await decryptSyncPayload(res.envelope, syncMeta.passphrase);
+          showToast("連線與端對端解密測試成功！");
+        }
+      } catch (err) {
+        showToast(formatSyncErrorMessage(err));
+      }
+    }
+
+    async function forcePushLocalToCloud() {
+      if (!isSyncConfigured()) { showToast("請先儲存同步設定"); return; }
+      const ok = confirm("確定要以「本機目前資料」強制覆蓋雲端檔案嗎？\n\n此操作會覆蓋雲端舊密文（適合忘記舊加密密碼時用目前密碼重設雲端）。");
+      if (!ok) return;
+      await syncWithCloud({ silent: false, forcePush: true, reason: "force-push" });
+    }
+
+    async function clearLocalSyncConfig() {
+      if (!confirm("確定要清除本機的 GitHub 同步憑證與密碼嗎？（不會刪除本機任何記帳與投資紀錄）")) return;
+      clearTimeout(autoPushTimer);
+      for (const k of ["owner", "repo", "token", "passphrase", "remoteSha", "lastSyncedAt"]) {
+        await saveSyncMetaKey(k, "");
+      }
+      await saveSyncMetaKey("dirty", false);
+      lastSyncError = "";
+      renderSyncSettingsUI();
+      showToast("已清除本機同步設定");
+    }
+
+    async function copyPairingCode() {
+      const owner = document.getElementById("sync-owner").value.trim() || syncMeta.owner;
+      const repo = document.getElementById("sync-repo").value.trim() || syncMeta.repo;
+      const branch = document.getElementById("sync-branch").value.trim() || syncMeta.branch || "main";
+      const path = document.getElementById("sync-path").value.trim() || syncMeta.path || "smart-ledger-sync.json";
+      const token = document.getElementById("sync-token").value.trim() || syncMeta.token;
+      const passphrase = document.getElementById("sync-passphrase").value || syncMeta.passphrase;
+
+      if (!owner || !repo || !token || !passphrase) {
+        showToast("請先填寫並儲存同步設定後再複製配對碼");
+        return;
+      }
+      const pairObj = {
+        v: 1,
+        owner,
+        repo,
+        branch,
+        path,
+        token,
+        passphrase,
+        workerUrl: state.settings.workerUrl || ""
+      };
+      const code = "SLSYNC1:" + utf8ToBase64(JSON.stringify(pairObj));
+      try {
+        await navigator.clipboard.writeText(code);
+        showToast("已複製配對碼！請直接到 iPad 點「📥 貼上配對碼」（含敏感憑證，用完請勿外傳）");
+      } catch (e) {
+        prompt("請全選複製以下配對碼並貼到 iPad：", code);
+      }
+    }
+
+    function openPairingModal() {
+      document.getElementById("pairing-code-input").value = "";
+      document.getElementById("pairing-modal").classList.add("open");
+    }
+
+    function closePairingModal() {
+      document.getElementById("pairing-modal").classList.remove("open");
+    }
+
+    async function readPairingFromClipboard() {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          document.getElementById("pairing-code-input").value = text.trim();
+          showToast("已自動貼上剪貼簿內容");
+        } else {
+          showToast("剪貼簿為空，請長按輸入框手動貼上");
+        }
+      } catch (e) {
+        showToast("請直接長按上方輸入框選擇「貼上」");
+      }
+    }
+
+    async function applyPairingCode() {
+      const raw = (document.getElementById("pairing-code-input").value || "").trim();
+      if (!raw.startsWith("SLSYNC1:")) {
+        showToast("配對碼格式不正確（應以 SLSYNC1: 開頭）");
+        return;
+      }
+      try {
+        const parsed = JSON.parse(base64ToUtf8(raw.slice("SLSYNC1:".length)));
+        if (!parsed.owner || !parsed.repo || !parsed.token || !parsed.passphrase) {
+          throw new Error("欄位不完整");
+        }
+        await saveSyncMetaKey("owner", String(parsed.owner).trim());
+        await saveSyncMetaKey("repo", String(parsed.repo).trim());
+        await saveSyncMetaKey("branch", String(parsed.branch || "main").trim());
+        await saveSyncMetaKey("path", String(parsed.path || "smart-ledger-sync.json").trim());
+        await saveSyncMetaKey("token", String(parsed.token).trim());
+        await saveSyncMetaKey("passphrase", String(parsed.passphrase));
+        await saveSyncMetaKey("autoSync", true);
+
+        if (parsed.workerUrl && !state.settings.workerUrl) {
+          await saveSetting("workerUrl", String(parsed.workerUrl).trim());
+        }
+
+        closePairingModal();
+        renderSyncSettingsUI();
+        showToast("配對碼匯入成功，正在執行首次加密同步...");
+        await syncWithCloud({ silent: false, reason: "pair" });
+      } catch (e) {
+        showToast("配對碼解析失敗，請確認已完整複製");
+      }
+    }
+
+    // 監聽返回前景與恢復連網事件，自動執行 Pull / 補傳
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && isSyncConfigured() && syncMeta.autoSync && navigator.onLine !== false) {
+        const elapsed = Date.now() - lastResumePullMs;
+        if (syncMeta.dirty || elapsed > 30000) {
+          syncWithCloud({ silent: true, reason: "resume" });
+        }
+      }
+    });
+
+    window.addEventListener("online", () => {
+      updateSyncStatusUI();
+      if (isSyncConfigured() && syncMeta.autoSync) {
+        syncWithCloud({ silent: true, reason: "online" });
+      }
+    });
+
+    window.addEventListener("offline", () => {
+      updateSyncStatusUI();
+    });
 
     function switchView(viewName) {
       document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
@@ -4825,6 +5987,10 @@ export default {
         await loadAllState();
         await syncTodayAutoSnapshot(false);
         refreshAllViews();
+        updateSyncStatusUI();
+        if (isSyncConfigured() && syncMeta.autoSync && navigator.onLine !== false) {
+          syncWithCloud({ silent: true, reason: "boot" });
+        }
       } catch (err) {
         showToast("無法存取本機資料庫（請確認未開啟私密瀏覽模式）");
       }
