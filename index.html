@@ -1021,7 +1021,7 @@
             <div>
               <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
               <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.2</strong>（支援台股＋台北富邦美股複委託）
+                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.3</strong>（支援台股＋台北富邦美股複委託）
               </div>
             </div>
           </div>
@@ -1065,33 +1065,33 @@
         <div class="form-row">
           <div class="form-group">
             <label>GitHub 帳號 (Owner，非 Email)</label>
-            <input type="text" id="sync-owner" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 your-username" />
+            <input type="text" id="sync-owner" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="例如 your-username" />
           </div>
           <div class="form-group">
             <label>私人儲存庫名稱 (Private Repo)</label>
-            <input type="text" id="sync-repo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 smart-ledger-data" />
+            <input type="text" id="sync-repo" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="例如 smart-ledger-data" />
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
             <label>分支名稱 (Branch)</label>
-            <input type="text" id="sync-branch" value="main" autocomplete="off" autocapitalize="off" />
+            <input type="text" id="sync-branch" value="main" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
           </div>
           <div class="form-group">
             <label>同步檔案路徑</label>
-            <input type="text" id="sync-path" value="smart-ledger-sync.json" autocomplete="off" autocapitalize="off" />
+            <input type="text" id="sync-path" value="smart-ledger-sync.json" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
           </div>
         </div>
 
         <div class="form-group">
           <label>Fine-grained PAT 權杖（僅限本機儲存，不寫入備份檔）</label>
-          <input type="password" id="sync-token" autocomplete="off" placeholder="貼上 github_pat_...（需授權 Contents: Read and write）" />
+          <input type="password" id="sync-token" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="貼上 github_pat_...（需授權 Contents: Read and write）" />
         </div>
 
         <div class="form-group">
           <label>端對端加密密碼（iPhone 與 iPad 須設為相同密碼）</label>
-          <input type="password" id="sync-passphrase" autocomplete="off" placeholder="請設定高強度專屬密碼並存進 Apple 密碼 App" />
+          <input type="password" id="sync-passphrase" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="請設定高強度專屬密碼並存進 Apple 密碼 App" />
         </div>
 
         <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px;">
@@ -1246,7 +1246,7 @@
       </div>
 
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.3.2</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.3.3</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -1645,7 +1645,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.3.2";
+    const APP_VERSION = "v3.3.3";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -2433,6 +2433,7 @@ export default {
       dirty: false,
       deviceId: ""
     };
+    let isAppBooted = false;
     let isSyncingNow = false;
     let lastSyncError = "";
     let autoPushTimer = null;
@@ -4298,37 +4299,63 @@ export default {
         : `已寫入${mkt === "US" ? "複委託美股" : "台股"}紀錄！`);
     }
 
-    // 設定頁功能
+    // 設定頁功能（區塊隔離＋先回填同步與帳戶欄位，避免任一區塊異常阻斷其他欄位回填）
     function renderSettings() {
-      dirtyViews.settings = false;
-      document.getElementById("app-version-top").textContent = APP_VERSION;
-      document.getElementById("app-version-footer").textContent = APP_VERSION;
-      const cMode = state.settings.pnlColorMode || "AUTO";
-      ["AUTO", "TW_ALL", "US_ALL"].forEach(m => {
-        const el = document.getElementById(`color-mode-${m}`);
-        if (el) el.classList.toggle("active", cMode === m);
-      });
-      const descEl = document.getElementById("set-pnl-color-desc");
-      if (descEl) {
-        descEl.textContent = {
-          AUTO: "台股紅漲綠跌｜美股綠漲紅跌",
-          TW_ALL: "台股與美股皆為紅漲綠跌",
-          US_ALL: "台股與美股皆為綠漲紅跌"
-        }[cMode];
-      }
-      document.getElementById("set-us-fee-rate").value = Number(((state.settings.usFeeRate ?? 0.0025) * 100).toFixed(4));
-      document.getElementById("set-us-min-fee").value = state.settings.usMinFee ?? 0;
-      document.getElementById("set-us-sec-rate").value = Number(((state.settings.usSecFeeRate ?? 0.0000206) * 100).toFixed(5));
-      document.getElementById("set-us-div-tax").value = Math.round((state.settings.usDivTaxRate ?? 0.30) * 100);
-      document.getElementById("set-tw-discount").value = state.settings.twFeeDiscount ?? 0.28;
-      document.getElementById("set-usd-twd").value = state.settings.usdTwdRate ?? 32.45;
-      document.getElementById("set-worker-url").value = state.settings.workerUrl || "";
+      const topVer = document.getElementById("app-version-top");
+      const footVer = document.getElementById("app-version-footer");
+      if (topVer) topVer.textContent = APP_VERSION;
+      if (footVer) footVer.textContent = APP_VERSION;
+
+      try {
+        renderSyncSettingsUI();
+      } catch (e) {}
+
+      try {
+        renderSettingsAccountsList();
+      } catch (e) {}
+
+      try {
+        const cMode = state.settings.pnlColorMode || "AUTO";
+        ["AUTO", "TW_ALL", "US_ALL"].forEach(m => {
+          const el = document.getElementById(`color-mode-${m}`);
+          if (el) el.classList.toggle("active", cMode === m);
+        });
+        const descEl = document.getElementById("set-pnl-color-desc");
+        if (descEl) {
+          descEl.textContent = {
+            AUTO: "台股紅漲綠跌｜美股綠漲紅跌",
+            TW_ALL: "台股與美股皆為紅漲綠跌",
+            US_ALL: "台股與美股皆為綠漲紅跌"
+          }[cMode] || "台股紅漲綠跌｜美股綠漲紅跌";
+        }
+
+        const setInput = (id, val) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          const str = String(val ?? "");
+          el.value = str;
+          el.defaultValue = str;
+        };
+        setInput("set-us-fee-rate", Number((numSetting(state.settings.usFeeRate, 0.0025) * 100).toFixed(4)));
+        setInput("set-us-min-fee", numSetting(state.settings.usMinFee, 0));
+        setInput("set-us-sec-rate", Number((numSetting(state.settings.usSecFeeRate, 0.0000206) * 100).toFixed(5)));
+        setInput("set-us-div-tax", Math.round(numSetting(state.settings.usDivTaxRate, 0.30) * 100));
+        setInput("set-tw-discount", numSetting(state.settings.twFeeDiscount, 0.28));
+        setInput("set-usd-twd", numSetting(state.settings.usdTwdRate, 32.45));
+        setInput("set-worker-url", state.settings.workerUrl || "");
+      } catch (e) {}
+
       if (!workerCodeRendered) {
-        document.getElementById("worker-code-preview").textContent = WORKER_TEMPLATE_CODE;
-        workerCodeRendered = true;
+        const codeEl = document.getElementById("worker-code-preview");
+        if (codeEl) {
+          codeEl.textContent = WORKER_TEMPLATE_CODE;
+          workerCodeRendered = true;
+        }
       }
-      renderSyncSettingsUI();
-      renderSettingsAccountsList();
+
+      if (isAppBooted) {
+        dirtyViews.settings = false;
+      }
     }
 
     function escHtml(str) {
@@ -6500,6 +6527,9 @@ export default {
       } finally {
         isSyncingNow = false;
         updateSyncStatusUI();
+        if (currentActiveView === "settings") {
+          syncSettingsInputsIfNeeded(false);
+        }
         if (needFollowUpSync) {
           scheduleAutoPush(3000);
         }
@@ -6522,17 +6552,58 @@ export default {
       syncWithCloud({ silent: false, reason: "header" });
     }
 
+    const SYNC_INPUT_IDS = ["sync-owner", "sync-repo", "sync-branch", "sync-path", "sync-token", "sync-passphrase"];
+
+    function isEditingSyncInputs() {
+      const active = document.activeElement;
+      return Boolean(active && active.id && SYNC_INPUT_IDS.includes(active.id));
+    }
+
     function renderSyncSettingsUI() {
       const ownerEl = document.getElementById("sync-owner");
       if (!ownerEl) return;
-      ownerEl.value = syncMeta.owner || "";
-      document.getElementById("sync-repo").value = syncMeta.repo || "";
-      document.getElementById("sync-branch").value = syncMeta.branch || "main";
-      document.getElementById("sync-path").value = syncMeta.path || "smart-ledger-sync.json";
-      document.getElementById("sync-token").value = syncMeta.token || "";
-      document.getElementById("sync-passphrase").value = syncMeta.passphrase || "";
-      document.getElementById("sync-auto-toggle").checked = syncMeta.autoSync !== false;
+      const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const str = String(val ?? "");
+        el.value = str;
+        el.defaultValue = str;
+      };
+      setText("sync-owner", syncMeta.owner || "");
+      setText("sync-repo", syncMeta.repo || "");
+      setText("sync-branch", syncMeta.branch || "main");
+      setText("sync-path", syncMeta.path || "smart-ledger-sync.json");
+
+      const tokenEl = document.getElementById("sync-token");
+      if (tokenEl) tokenEl.value = String(syncMeta.token || "");
+      const passEl = document.getElementById("sync-passphrase");
+      if (passEl) passEl.value = String(syncMeta.passphrase || "");
+
+      const autoEl = document.getElementById("sync-auto-toggle");
+      if (autoEl) autoEl.checked = syncMeta.autoSync !== false;
       updateSyncStatusUI();
+    }
+
+    // 自我修復回填：防止 iOS Safari 針對隱藏分頁或 BFCache 清空表單值，同時不覆蓋使用者正在輸入的欄位
+    function syncSettingsInputsIfNeeded(force = false) {
+      if (!force && isEditingSyncInputs()) return;
+      if (force) {
+        renderSyncSettingsUI();
+        return;
+      }
+      if (!isSyncConfigured()) return;
+      const ownerEl = document.getElementById("sync-owner");
+      const repoEl = document.getElementById("sync-repo");
+      const tokenEl = document.getElementById("sync-token");
+      const passEl = document.getElementById("sync-passphrase");
+      if (
+        (ownerEl && !ownerEl.value && syncMeta.owner) ||
+        (repoEl && !repoEl.value && syncMeta.repo) ||
+        (tokenEl && !tokenEl.value && syncMeta.token) ||
+        (passEl && !passEl.value && syncMeta.passphrase)
+      ) {
+        renderSyncSettingsUI();
+      }
     }
 
     async function onToggleAutoSync() {
@@ -6718,8 +6789,11 @@ export default {
       }
     }
 
-    // 監聽前景切換與恢復連網事件：退至背景時立即補傳未上傳變更，返回前景時以 ETag 快速檢查同步
+    // 監聽前景切換與恢復連網事件：退至背景時立即補傳未上傳變更，返回前景時以 ETag 快速檢查同步並確保設定表單已回填
     document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        syncSettingsInputsIfNeeded(false);
+      }
       if (!isSyncConfigured() || !syncMeta.autoSync || navigator.onLine === false) return;
       if (document.visibilityState === "hidden") {
         if (syncMeta.dirty && !isSyncingNow) {
@@ -6730,6 +6804,13 @@ export default {
         if (syncMeta.dirty || elapsed > 30000) {
           syncWithCloud({ silent: true, reason: "resume" });
         }
+      }
+    });
+
+    window.addEventListener("pageshow", () => {
+      if (isAppBooted) {
+        syncSettingsInputsIfNeeded(false);
+        updateSyncStatusUI();
       }
     });
 
@@ -6770,6 +6851,17 @@ export default {
 
       renderViewIfDirty(viewName);
 
+      // 每次切入設定頁皆執行回填自癒檢查（並於下一影格再確認一次，避免 iOS Safari 顯示分頁瞬間重置表單）
+      if (viewName === "settings" && isAppBooted) {
+        const accListEl = document.getElementById("settings-accounts-list");
+        if (accListEl && !accListEl.children.length && state.accounts.length > 0) {
+          renderSettings();
+        } else {
+          syncSettingsInputsIfNeeded(false);
+        }
+        requestAnimationFrame(() => syncSettingsInputsIfNeeded(false));
+      }
+
       const scroller = document.getElementById("app-scroll");
       if (scroller && scroller.scrollTop !== 0) {
         scroller.scrollTop = 0;
@@ -6803,8 +6895,10 @@ export default {
         db = await openDatabase();
         await loadAllState();
         await syncTodayAutoSnapshot(false);
+        isAppBooted = true;
         refreshAllViews();
-        updateSyncStatusUI();
+        // 啟動載入完畢立即同步回填設定表單與狀態列，確保兩者永遠一致
+        renderSyncSettingsUI();
         if (isSyncConfigured() && syncMeta.autoSync && navigator.onLine !== false) {
           syncWithCloud({ silent: true, reason: "boot" });
         }
