@@ -826,9 +826,7 @@
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button id="btn-sync-quotes" class="btn btn-primary" onclick="syncLiveQuotes()">🔄 同步台美股與匯率</button>
-          <button id="btn-closed-positions" class="btn" onclick="openClosedPositionsModal()">📦 台股已清倉 (0)</button>
           <button id="btn-pnl-color-toggle" class="btn" onclick="cyclePnlColorMode()" title="點擊切換台美股漲跌配色慣例">🎨 配色：台紅美綠</button>
-          <button class="btn" onclick="openBatchPasteModal()">📋 批次貼價</button>
         </div>
       </div>
 
@@ -854,6 +852,10 @@
       </div>
 
       <div id="portfolio-holdings-list"></div>
+
+      <div id="portfolio-closed-footer" style="margin-top:12px;text-align:center;">
+        <button type="button" id="btn-closed-positions-bottom" class="btn" style="width:100%;max-width:360px;justify-content:center;padding:10px 14px;" onclick="openClosedPositionsModal()">📦 查看台股已清倉紀錄 (0)</button>
+      </div>
     </section>
 
     <!-- 3. 資產趨勢 Trends -->
@@ -957,7 +959,7 @@
           <div>
             <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-              目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.1.0</strong>（支援台股＋台北富邦美股複委託）
+              目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.1.1</strong>（支援台股＋台北富邦美股複委託）
             </div>
           </div>
           <button class="btn btn-dark" onclick="forceReloadApp()">🔄 重新載入頁面（套用最新更新）</button>
@@ -1178,7 +1180,7 @@
       </div>
 
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.1.0</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.1.1</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -1372,23 +1374,6 @@
           <button type="submit" id="stk-submit-btn" class="btn btn-primary" style="flex:2;width:100%;justify-content:center;padding:11px;font-size:14px;">確認寫入投資帳本</button>
         </div>
       </form>
-    </div>
-  </div>
-
-  <!-- 批次貼上股價 Modal -->
-  <div id="batch-modal" class="modal-backdrop" onclick="if(event.target===this) closeBatchModal()">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <h2>批次貼上更新報價</h2>
-        <button class="close-btn" onclick="closeBatchModal()">✕</button>
-      </div>
-      <p style="font-size:12px;color:var(--text-muted);margin-top:0;">
-        直接從券商 App、看盤網頁複製一段包含股號與價格的文字貼入下方（例如：<code>2330 1055 / NVDA 138.5 / VOO 552.1</code>），系統會自動比對庫存代號並更新最新現價。
-      </p>
-      <div class="form-group">
-        <textarea id="batch-paste-text" rows="5" placeholder="貼上含有股號與價格的文字..."></textarea>
-      </div>
-      <button class="btn btn-primary" style="width:100%;justify-content:center;" onclick="applyBatchPasteQuotes()">解析並更新現價</button>
     </div>
   </div>
 
@@ -1594,7 +1579,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.1.0";
+    const APP_VERSION = "v3.1.1";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -2377,10 +2362,6 @@ export default {
       return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     }
 
-    function escapeRegExp(str) {
-      return String(str).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    }
-
     function escJs(str) {
       return String(str ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
     }
@@ -3057,11 +3038,11 @@ export default {
       const colorMode = state.settings.pnlColorMode || "AUTO";
       const isGreenUp = colorMode === "US_ALL" || (colorMode === "AUTO" && mkt === "US");
 
-      const closedBtn = document.getElementById("btn-closed-positions");
+      const closedBtn = document.getElementById("btn-closed-positions-bottom");
       if (closedBtn) {
         closedBtn.textContent = mkt === "US"
-          ? `📦 美股已清倉 (${closedList.length})`
-          : `📦 台股已清倉 (${closedList.length})`;
+          ? `📦 查看美股已清倉紀錄 (${closedList.length})`
+          : `📦 查看台股已清倉紀錄 (${closedList.length})`;
       }
 
       const colorBtn = document.getElementById("btn-pnl-color-toggle");
@@ -3105,10 +3086,7 @@ export default {
 
       const listEl = document.getElementById("portfolio-holdings-list");
       if (!holdings.length) {
-        const closedHint = closedList.length > 0
-          ? `<div style="margin-top:10px;"><button type="button" class="btn" onclick="openClosedPositionsModal('${mkt}')">📦 查看 ${closedList.length} 檔已清倉${mkt === "US" ? "美股" : "台股"}紀錄</button></div>`
-          : "";
-        listEl.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);font-size:13px;">目前尚無持有中的${mkt === "US" ? "美股複委託" : "台股"}庫存，點擊右上角「＋ 記一筆」新增交易！${closedHint}</div>`;
+        listEl.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);font-size:13px;">目前尚無持有中的${mkt === "US" ? "美股複委託" : "台股"}庫存，點擊右上角「＋ 記一筆」新增交易！</div>`;
         return;
       }
 
@@ -3434,45 +3412,6 @@ export default {
           btn.textContent = `⏳ 冷卻中 (${left}s)`;
         }
       }, 1000);
-    }
-
-    function openBatchPasteModal() {
-      document.getElementById("batch-paste-text").value = "";
-      document.getElementById("batch-modal").classList.add("open");
-    }
-    function closeBatchModal() {
-      document.getElementById("batch-modal").classList.remove("open");
-    }
-
-    async function applyBatchPasteQuotes() {
-      const text = document.getElementById("batch-paste-text").value.toUpperCase();
-      if (!text.trim()) return;
-      const allHoldings = [...computeHoldings("TW"), ...computeHoldings("US")];
-      let updatedCount = 0;
-      const nowStr = new Date().toLocaleTimeString("zh-TW", { hour12: false });
-
-      for (const h of allHoldings) {
-        const symEsc = escapeRegExp(h.symbol);
-        const regex = new RegExp(`(?:^|[^A-Z0-9._-])${symEsc}(?:$|[^A-Z0-9._-])[^0-9]{0,18}([0-9]{1,3}(?:,[0-9]{3})*(?:\\.[0-9]+)?|[0-9]+(?:\\.[0-9]+)?)`);
-        const match = text.match(regex);
-        if (match && match[1]) {
-          const price = parseFloat(match[1].replace(/,/g, ""));
-          if (price > 0) {
-            const key = `${h.market}_${h.symbol}`;
-            const item = { key, market: h.market, symbol: h.symbol, name: h.name, currentPrice: price, prevClose: h.currentPrice, updatedAt: nowStr, updatedAtIso: nowIso() };
-            state.stockQuotes[key] = item;
-            await idbPut("stock_quotes", item);
-            updatedCount++;
-          }
-        }
-      }
-      closeBatchModal();
-      if (updatedCount > 0) {
-        await syncTodayAutoSnapshot(false);
-        markDirtyAndScheduleSync();
-      }
-      refreshAllViews();
-      showToast(updatedCount > 0 ? `已自動更新 ${updatedCount} 檔標的價格` : "未比對到符合的庫存代號與價格");
     }
 
     // 交易明細頁
