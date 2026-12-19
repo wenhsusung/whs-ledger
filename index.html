@@ -691,6 +691,26 @@
     }
     .ipad-two-col, .ipad-col { display: block; }
 
+    .list-pager-bar {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 0 4px;
+      border-top: 1px dashed var(--border);
+      margin-top: 6px;
+    }
+    .list-count-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
     /* ============================================================
        iPad / 寬螢幕響應式優化 (≥ 768px) — 完全不影響 iPhone 滿版介面
        ============================================================ */
@@ -936,6 +956,7 @@
           <span>🗂️ 歷史資產快照管理</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button type="button" class="btn" style="padding:4px 9px;font-size:11px;" onclick="manualUpdateTodaySnapshot()">📸 更新今日快照</button>
+            <button type="button" class="btn" style="padding:4px 9px;font-size:11px;" onclick="compactOldAutoSnapshots()">🧹 精簡舊自動快照</button>
             <button type="button" class="btn btn-primary" style="padding:4px 9px;font-size:11px;" onclick="openSnapshotModal(null)">＋ 補登歷史快照</button>
           </div>
         </div>
@@ -970,13 +991,13 @@
           <div>
             <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-              目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.2.0</strong>（支援台股＋台北富邦美股複委託）
+              目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.0</strong>（支援台股＋台北富邦美股複委託）
             </div>
           </div>
           <button class="btn btn-dark" onclick="forceReloadApp()">🔄 重新載入頁面（套用最新更新）</button>
         </div>
         <div style="font-size:11px;color:#475569;margin-top:8px;background:#f8fafc;padding:8px 10px;border-radius:8px;">
-          🔒 <strong>本機優先 ＋ 端對端加密同步</strong>：日常帳務皆存於本機 IndexedDB 離線秒開；啟用 GitHub 私人庫同步時，資料會先在瀏覽器以 AES-256-GCM 加密為密文才上傳，憑證與密碼絕不上傳雲端。
+          🔒 <strong>本機優先 ＋ Gzip 壓縮端對端加密同步</strong>：日常帳務皆存於本機 IndexedDB 離線秒開；啟用 GitHub 私人庫同步時，資料會先於瀏覽器經 Gzip 壓縮並以 AES-256-GCM 加密才上傳（支援至 100 MB 與 ETag 快速略過），憑證與密碼絕不上傳雲端。
         </div>
       </div>
 
@@ -999,7 +1020,7 @@
         <div class="toggle-row">
           <div>
             <div style="font-size:12.5px;font-weight:700;">自動同步（開啟自動拉取 ＋ 編輯後自動上傳）</div>
-            <div style="font-size:11px;color:var(--text-muted);">返回前景自動拉取最新資料，記帳修改後 5 秒自動加密上傳</div>
+            <div style="font-size:11px;color:var(--text-muted);">返回前景透過 ETag 快速檢查同步，記帳修改後 15 秒批次壓縮加密上傳</div>
           </div>
           <label class="toggle-switch">
             <input type="checkbox" id="sync-auto-toggle" checked onchange="onToggleAutoSync()" />
@@ -1191,7 +1212,7 @@
       </div>
 
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.2.0</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.3.0</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -1590,7 +1611,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.2.0";
+    const APP_VERSION = "v3.3.0";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -2328,6 +2349,7 @@ export default {
       passphrase: "",
       autoSync: true,
       remoteSha: "",
+      remoteEtag: "",
       lastSyncedAt: "",
       dirty: false,
       deviceId: ""
@@ -2341,6 +2363,11 @@ export default {
     let dirtyViews = { dashboard: true, portfolio: true, trends: true, transactions: true, settings: true };
     let workerCodeRendered = false;
     let txSearchTimer = null;
+    const TX_PAGE_SIZE = 100;
+    let txVisibleLimit = TX_PAGE_SIZE;
+    const SNAP_PAGE_SIZE = 36;
+    let snapVisibleLimit = SNAP_PAGE_SIZE;
+    const MAX_TREND_CHART_POINTS = 90;
 
     // 衍生計算快取（避免同一次資料狀態下重複排序與重算持股／餘額／明細）
     let dataRevision = 0;
@@ -3512,17 +3539,29 @@ export default {
       }, 1000);
     }
 
-    // 交易明細頁
+    // 交易明細頁（分段載入，確保累積數千筆後開啟與搜尋依然秒開）
     function setTxFilter(filter, btn) {
       currentTxFilter = filter;
+      txVisibleLimit = TX_PAGE_SIZE;
       document.querySelectorAll(".filter-pills .pill").forEach(p => p.classList.remove("active"));
       btn.classList.add("active");
       renderTransactions();
     }
 
     function onTxSearchInput() {
+      txVisibleLimit = TX_PAGE_SIZE;
       clearTimeout(txSearchTimer);
       txSearchTimer = setTimeout(renderTransactions, 80);
+    }
+
+    function loadMoreTransactions(step = TX_PAGE_SIZE) {
+      txVisibleLimit += step;
+      renderTransactions();
+    }
+
+    function showAllTransactions() {
+      txVisibleLimit = Number.MAX_SAFE_INTEGER;
+      renderTransactions();
     }
 
     function renderTransactions() {
@@ -3536,11 +3575,21 @@ export default {
         items = items.filter(i => i.title.toLowerCase().includes(kw) || i.sub.toLowerCase().includes(kw));
       }
       const el = document.getElementById("tx-full-list");
-      if (!items.length) {
+      const total = items.length;
+      if (!total) {
         el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:16px;">無符合條件的交易紀錄</div>`;
         return;
       }
-      el.innerHTML = items.map(item => `
+
+      const visibleCount = Math.min(total, txVisibleLimit);
+      const visibleItems = visibleCount < total ? items.slice(0, visibleCount) : items;
+      const remaining = total - visibleCount;
+
+      const countBar = total > TX_PAGE_SIZE
+        ? `<div class="list-count-note"><span>顯示最新 ${FMT_INT.format(visibleCount)} / 共 ${FMT_INT.format(total)} 筆紀錄</span>${remaining > 0 ? '<span>向下滑動可載入更早紀錄</span>' : '<span>已全部顯示</span>'}</div>`
+        : "";
+
+      const rowsHtml = visibleItems.map(item => `
         <div class="tx-item">
           <div class="tx-main">
             <div class="tx-title">${escHtml(item.title)}</div>
@@ -3555,6 +3604,22 @@ export default {
           </div>
         </div>
       `).join("");
+
+      let pagerHtml = "";
+      if (remaining > 0) {
+        const nextBatch = Math.min(TX_PAGE_SIZE, remaining);
+        const showAllBtn = remaining <= 500
+          ? `<button type="button" class="btn" onclick="showAllTransactions()">全部展開</button>`
+          : "";
+        pagerHtml = `
+          <div class="list-pager-bar">
+            <button type="button" class="btn btn-primary" onclick="loadMoreTransactions(${TX_PAGE_SIZE})">載入更多（再顯示 ${nextBatch} 筆，剩餘 ${FMT_INT.format(remaining)} 筆）</button>
+            ${showAllBtn}
+          </div>
+        `;
+      }
+
+      el.innerHTML = countBar + rowsHtml + pagerHtml;
     }
 
     async function deleteRecord(store, id, closeDetail) {
@@ -4577,6 +4642,8 @@ export default {
           tx.onabort = () => reject(tx.error || new Error("交易中止"));
         });
 
+        await saveSyncMetaKey("remoteSha", "");
+        await saveSyncMetaKey("remoteEtag", "");
         await loadAllState();
         await syncTodayAutoSnapshot(false);
         markDirtyAndScheduleSync();
@@ -4613,6 +4680,9 @@ export default {
       await idbClear("stock_trades");
       await idbClear("stock_quotes");
       await idbClear("asset_snapshots");
+      await saveSyncMetaKey("remoteSha", "");
+      await saveSyncMetaKey("remoteEtag", "");
+      await saveSyncMetaKey("dirty", false);
       await seedInitialData();
       await loadAllState();
       await syncTodayAutoSnapshot(false);
@@ -4804,7 +4874,9 @@ export default {
       const legendEl = document.getElementById("trend-chart-legend");
       const inspectorEl = document.getElementById("trend-point-inspector");
 
+      const subHintEl = document.getElementById("trend-card-sub");
       if (!snaps.length) {
+        if (subHintEl) subHintEl.textContent = "點擊圖表節點檢視當日明細";
         latestEl.textContent = fmtMoney(0, cur);
         latestEl.className = "val";
         changeEl.textContent = "--";
@@ -4833,9 +4905,13 @@ export default {
           changeEl.className = "val";
         }
 
-        const primaryVals = series.map(p => p.primary);
-        const hi = Math.max(...primaryVals);
-        const lo = Math.min(...primaryVals);
+        let hi = series[0].primary;
+        let lo = series[0].primary;
+        for (let i = 1; i < series.length; i++) {
+          const v = series[i].primary;
+          if (v > hi) hi = v;
+          if (v < lo) lo = v;
+        }
         hiloEl.innerHTML = `<div>高 ${fmtAxisNum(hi, cur)}</div><div style="color:var(--text-muted);font-weight:600;">低 ${fmtAxisNum(lo, cur)}</div>`;
 
         // 預設選中最新節點
@@ -4843,13 +4919,74 @@ export default {
           selectedTrendDate = last.snap.date;
         }
 
-        renderTrendSvgChart(series, cur, mktForColor, isValCost, isTotalRet);
+        const chartSeries = series.length > MAX_TREND_CHART_POINTS
+          ? downsampleSeriesForChart(series, MAX_TREND_CHART_POINTS, selectedTrendDate)
+          : series;
+
+        if (subHintEl) {
+          subHintEl.textContent = chartSeries.length < series.length
+            ? `已由 ${FMT_INT.format(series.length)} 筆自動抽樣顯示 ${chartSeries.length} 個關鍵節點`
+            : "點擊圖表節點檢視當日明細";
+        }
+
+        renderTrendSvgChart(chartSeries, cur, mktForColor, isValCost, isTotalRet);
         renderTrendPointInspector(snaps.find(s => s.date === selectedTrendDate) || last.snap);
       }
 
       renderAssetAllocation();
       renderMonthlyInvestmentCashflow();
       renderSnapshotsList();
+    }
+
+    // LTTB 趨勢圖自動降採樣（保留首尾點、區間最高/最低點與目前選中日期，確保多年數千筆快照依然清晰流暢）
+    function downsampleSeriesForChart(series, maxPoints, pinnedDate) {
+      const n = series.length;
+      if (n <= maxPoints || maxPoints < 5) return series;
+
+      const selectedIdx = new Set([0, n - 1]);
+      let minIdx = 0, maxIdx = 0;
+      for (let i = 0; i < n; i++) {
+        if (series[i].primary < series[minIdx].primary) minIdx = i;
+        if (series[i].primary > series[maxIdx].primary) maxIdx = i;
+        if (pinnedDate && series[i].snap.date === pinnedDate) selectedIdx.add(i);
+      }
+      selectedIdx.add(minIdx);
+      selectedIdx.add(maxIdx);
+
+      // LTTB 主體抽樣
+      const threshold = Math.max(5, maxPoints - 2);
+      const bucketSize = (n - 2) / (threshold - 2);
+      let a = 0;
+      for (let i = 0; i < threshold - 2; i++) {
+        const rangeStart = Math.floor((i + 1) * bucketSize) + 1;
+        const rangeEnd = Math.min(n - 1, Math.floor((i + 2) * bucketSize) + 1);
+        let avgX = 0, avgY = 0;
+        const avgLen = Math.max(1, rangeEnd - rangeStart);
+        for (let j = rangeStart; j < rangeEnd; j++) {
+          avgX += j;
+          avgY += series[j].primary;
+        }
+        avgX /= avgLen;
+        avgY /= avgLen;
+
+        const bucketStart = Math.floor(i * bucketSize) + 1;
+        const bucketEnd = Math.min(n - 1, Math.floor((i + 1) * bucketSize) + 1);
+        const pointAX = a;
+        const pointAY = series[a].primary;
+        let maxArea = -1;
+        let nextA = bucketStart;
+        for (let j = bucketStart; j < bucketEnd; j++) {
+          const area = Math.abs((pointAX - avgX) * (series[j].primary - pointAY) - (pointAX - j) * (avgY - pointAY));
+          if (area > maxArea) {
+            maxArea = area;
+            nextA = j;
+          }
+        }
+        selectedIdx.add(nextA);
+        a = nextA;
+      }
+
+      return Array.from(selectedIdx).sort((x, y) => x - y).map(idx => series[idx]);
     }
 
     function renderTrendSvgChart(series, cur, mktForColor, isValCost, isTotalRet) {
@@ -5210,14 +5347,24 @@ export default {
       `;
     }
 
+    function loadMoreSnapshots(step = SNAP_PAGE_SIZE) {
+      snapVisibleLimit += step;
+      renderSnapshotsList();
+    }
+
     function renderSnapshotsList() {
       const el = document.getElementById("trend-snapshots-list");
       const list = state.assetSnapshots.slice().reverse();
-      if (!list.length) {
+      const total = list.length;
+      if (!total) {
         el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:10px 0;">尚無歷史快照</div>`;
         return;
       }
-      el.innerHTML = list.map(s => {
+      const visibleCount = Math.min(total, snapVisibleLimit);
+      const visibleList = visibleCount < total ? list.slice(0, visibleCount) : list;
+      const remaining = total - visibleCount;
+
+      const itemsHtml = visibleList.map(s => {
         const badge = s.source === "MANUAL"
           ? `<span class="badge badge-usd">手動</span>`
           : `<span class="badge badge-green">自動</span>`;
@@ -5245,6 +5392,76 @@ export default {
           </div>
         `;
       }).join("");
+
+      const pagerHtml = remaining > 0
+        ? `<div class="list-pager-bar">
+            <button type="button" class="btn" onclick="loadMoreSnapshots(${SNAP_PAGE_SIZE})">載入更多快照（再顯示 ${Math.min(SNAP_PAGE_SIZE, remaining)} 筆，剩餘 ${FMT_INT.format(remaining)} 筆）</button>
+          </div>`
+        : "";
+
+      el.innerHTML = itemsHtml + pagerHtml;
+    }
+
+    async function compactOldAutoSnapshots() {
+      const cutDateObj = new Date();
+      cutDateObj.setDate(cutDateObj.getDate() - 365);
+      const cutoffStr = cutDateObj.getFullYear() + "-" + String(cutDateObj.getMonth() + 1).padStart(2, "0") + "-" + String(cutDateObj.getDate()).padStart(2, "0");
+
+      const oldAuto = state.assetSnapshots.filter(s => s && s.source !== "MANUAL" && s.date < cutoffStr);
+      const byMonth = new Map();
+      oldAuto.forEach(s => {
+        const ym = s.date.slice(0, 7);
+        if (!byMonth.has(ym)) byMonth.set(ym, []);
+        byMonth.get(ym).push(s);
+      });
+
+      const toRemove = [];
+      for (const arr of byMonth.values()) {
+        if (arr.length <= 1) continue;
+        arr.sort((a, b) => cmpStr(a.date, b.date));
+        // 每月保留最後 1 筆（月底），其餘舊的每日自動快照標記軟刪除
+        for (let i = 0; i < arr.length - 1; i++) {
+          toRemove.push(arr[i]);
+        }
+      }
+
+      if (!toRemove.length) {
+        showToast(`目前沒有超過一年（${cutoffStr} 以前）可精簡的每日自動快照`);
+        return;
+      }
+
+      const ok = confirm(
+        `偵測到 ${toRemove.length} 筆超過一年（${cutoffStr} 之前）的每日自動快照。
+
+` +
+        `精簡後每個月仍會保留月底最新 1 筆快照，且完整保留所有「手動補登快照」與收支／投資明細。
+
+確定執行精簡嗎？`
+      );
+      if (!ok) return;
+
+      const ts = nowIso();
+      const removeDates = new Set(toRemove.map(s => s.date));
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("asset_snapshots", "readwrite");
+        const store = tx.objectStore("asset_snapshots");
+        for (let i = 0; i < state.allAssetSnapshots.length; i++) {
+          const s = state.allAssetSnapshots[i];
+          if (s && !s.deletedAt && removeDates.has(s.date)) {
+            const tomb = { ...s, deletedAt: ts, updatedAt: ts };
+            state.allAssetSnapshots[i] = tomb;
+            store.put(tomb);
+          }
+        }
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+
+      rebuildActiveState();
+      if (selectedTrendDate && removeDates.has(selectedTrendDate)) selectedTrendDate = null;
+      markDirtyAndScheduleSync();
+      renderTrends();
+      showToast(`已精簡 ${toRemove.length} 筆舊自動快照（每月已保留月底點）！`);
     }
 
     function getMonthEndDateStr(monthsBack) {
@@ -5490,12 +5707,35 @@ export default {
       );
     }
 
+    async function gzipCompressBytes(uint8) {
+      const stream = new Blob([uint8]).stream().pipeThrough(new CompressionStream("gzip"));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+
+    async function gzipDecompressBytes(uint8) {
+      const stream = new Blob([uint8]).stream().pipeThrough(new DecompressionStream("gzip"));
+      return new Uint8Array(await new Response(stream).arrayBuffer());
+    }
+
     async function encryptSyncPayload(payloadObj, passphrase) {
       const salt = crypto.getRandomValues(new Uint8Array(16));
       const iv = crypto.getRandomValues(new Uint8Array(12));
       const iterations = 250000;
       const key = await deriveAesKey(passphrase, salt, iterations);
-      const plainBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
+      const rawBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
+
+      let plainBytes = rawBytes;
+      let compression = "none";
+      if (typeof CompressionStream === "function") {
+        try {
+          plainBytes = await gzipCompressBytes(rawBytes);
+          compression = "gzip";
+        } catch (e) {
+          plainBytes = rawBytes;
+          compression = "none";
+        }
+      }
+
       const cipherBuf = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, plainBytes);
       return {
         app: "智慧記帳本",
@@ -5504,6 +5744,7 @@ export default {
         kdf: "PBKDF2-SHA256",
         iterations,
         cipher: "AES-256-GCM",
+        compression,
         salt: uint8ToBase64(salt),
         iv: uint8ToBase64(iv),
         ciphertext: uint8ToBase64(new Uint8Array(cipherBuf)),
@@ -5521,11 +5762,26 @@ export default {
       const cipherBytes = base64ToUint8(envelope.ciphertext);
       const iterations = Number(envelope.iterations) || 250000;
       const key = await deriveAesKey(passphrase, salt, iterations);
+
+      let plainBuf;
       try {
-        const plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipherBytes);
-        return JSON.parse(new TextDecoder().decode(plainBuf));
+        plainBuf = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, cipherBytes);
       } catch (e) {
         throw new Error("WRONG_PASSPHRASE");
+      }
+
+      try {
+        let outBytes = new Uint8Array(plainBuf);
+        if (envelope.compression === "gzip") {
+          if (typeof DecompressionStream !== "function") {
+            throw new Error("GZIP_UNSUPPORTED");
+          }
+          outBytes = await gzipDecompressBytes(outBytes);
+        }
+        return JSON.parse(new TextDecoder().decode(outBytes));
+      } catch (e) {
+        if (e && e.message === "GZIP_UNSUPPORTED") throw e;
+        throw new Error("FORMAT_INVALID");
       }
     }
 
@@ -5551,7 +5807,7 @@ export default {
     }
 
     function canonicalSyncFingerprint(payload) {
-      const sortBy = (arr, keyFn) => (Array.isArray(arr) ? arr.slice() : []).sort((a, b) => String(keyFn(a)).localeCompare(String(keyFn(b))));
+      const sortBy = (arr, keyFn) => (Array.isArray(arr) ? arr.slice() : []).sort((a, b) => cmpStr(keyFn(a), keyFn(b)));
       const normalized = {
         accounts: sortBy(payload.accounts, x => x.id),
         cashTransactions: sortBy(payload.cashTransactions, x => x.id),
@@ -5741,21 +5997,97 @@ export default {
       };
     }
 
-    async function fetchRemoteGitHubFile() {
+    async function fetchGitHubBlobRaw(blobSha, signal) {
+      const owner = encodeURIComponent(syncMeta.owner.trim());
+      const repo = encodeURIComponent(syncMeta.repo.trim());
+      const blobUrl = `https://api.github.com/repos/${owner}/${repo}/git/blobs/${encodeURIComponent(blobSha)}`;
+      const blobResp = await fetch(blobUrl, {
+        headers: { ...getGitHubHeaders(), "Accept": "application/vnd.github.raw+json" },
+        cache: "no-store",
+        signal
+      });
+      if (blobResp.status === 401) throw new Error("AUTH_401");
+      if (blobResp.status === 403) throw new Error("PERM_403");
+      if (!blobResp.ok) throw new Error(`HTTP_${blobResp.status}`);
+      return JSON.parse(await blobResp.text());
+    }
+
+    async function fetchLargeFileShaFromParentDir(signal) {
+      const owner = encodeURIComponent(syncMeta.owner.trim());
+      const repo = encodeURIComponent(syncMeta.repo.trim());
       const branch = encodeURIComponent((syncMeta.branch || "main").trim());
-      const url = `${getGitHubContentApiUrl()}?ref=${branch}&_t=${Date.now()}`;
+      const cleanPath = (syncMeta.path || "smart-ledger-sync.json").trim().replace(/^\/+/, "");
+      const parts = cleanPath.split("/");
+      const fileName = parts.pop();
+      const parentPath = parts.map(encodeURIComponent).join("/");
+      const dirUrl = parentPath
+        ? `https://api.github.com/repos/${owner}/${repo}/contents/${parentPath}?ref=${branch}`
+        : `https://api.github.com/repos/${owner}/${repo}/contents?ref=${branch}`;
+      const resp = await fetch(dirUrl, { headers: getGitHubHeaders(), cache: "no-store", signal });
+      if (!resp.ok) throw new Error(`HTTP_${resp.status}`);
+      const list = await resp.json();
+      if (!Array.isArray(list)) return "";
+      const match = list.find(item => item && (item.path === cleanPath || item.name === fileName));
+      return match ? (match.sha || "") : "";
+    }
+
+    async function fetchRemoteGitHubFile(opts = {}) {
+      const { ifNoneMatch = "", knownSha = "" } = opts;
+      const branch = encodeURIComponent((syncMeta.branch || "main").trim());
+      const url = `${getGitHubContentApiUrl()}?ref=${branch}`;
+      const headers = getGitHubHeaders();
+      if (ifNoneMatch) headers["If-None-Match"] = ifNoneMatch;
+
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 15000);
+      const timer = setTimeout(() => controller.abort(), 25000);
       try {
-        const resp = await fetch(url, { headers: getGitHubHeaders(), cache: "no-store", signal: controller.signal });
-        if (resp.status === 404) return { exists: false, sha: "", envelope: null };
+        const resp = await fetch(url, { headers, cache: "no-store", signal: controller.signal });
+        if (resp.status === 304) {
+          return { exists: true, notModified: true, sha: knownSha || syncMeta.remoteSha || "", etag: ifNoneMatch, envelope: null };
+        }
+        if (resp.status === 404) return { exists: false, notModified: false, sha: "", etag: "", envelope: null };
         if (resp.status === 401) throw new Error("AUTH_401");
-        if (resp.status === 403) throw new Error("PERM_403");
+
+        // 檔案大於 1MB 時，部分 GitHub Contents 端點會回傳 403 too_large，自動改走目錄查 SHA ＋ Git Blobs Raw API（支援至 100MB）
+        if (resp.status === 403) {
+          let isTooLarge = false;
+          try {
+            const errJson = await resp.json();
+            isTooLarge = Array.isArray(errJson?.errors) && errJson.errors.some(e => e && e.code === "too_large");
+          } catch (e) {}
+          if (isTooLarge) {
+            const blobSha = await fetchLargeFileShaFromParentDir(controller.signal);
+            if (!blobSha) throw new Error("FORMAT_INVALID");
+            if (knownSha && blobSha === knownSha) {
+              return { exists: true, notModified: true, sha: blobSha, etag: "", envelope: null };
+            }
+            const envelope = await fetchGitHubBlobRaw(blobSha, controller.signal);
+            return { exists: true, notModified: false, sha: blobSha, etag: "", envelope };
+          }
+          throw new Error("PERM_403");
+        }
+
         if (!resp.ok) throw new Error(`HTTP_${resp.status}`);
+        const etag = resp.headers.get("etag") || "";
         const data = await resp.json();
-        const rawText = base64ToUtf8(data.content || "");
-        const envelope = JSON.parse(rawText);
-        return { exists: true, sha: data.sha || "", envelope };
+        const sha = data.sha || "";
+
+        // SHA 與上次完全一致時，直接略過解碼與大檔下載
+        if (knownSha && sha && sha === knownSha) {
+          return { exists: true, notModified: true, sha, etag, envelope: null };
+        }
+
+        let envelope = null;
+        if (data.content) {
+          const rawText = base64ToUtf8(data.content);
+          envelope = JSON.parse(rawText);
+        } else if (sha) {
+          // 超過 1MB 時 Contents API 回傳空 content 與 blob sha，自動改走 Git Blobs Raw API（支援至 100MB）
+          envelope = await fetchGitHubBlobRaw(sha, controller.signal);
+        } else {
+          throw new Error("FORMAT_INVALID");
+        }
+        return { exists: true, notModified: false, sha, etag, envelope };
       } finally {
         clearTimeout(timer);
       }
@@ -5765,13 +6097,13 @@ export default {
       const url = getGitHubContentApiUrl();
       const body = {
         message: `sync: 智慧記帳本 ${todayStr()} (${syncMeta.deviceId || "Web"})`,
-        content: utf8ToBase64(JSON.stringify(envelopeObj, null, 2)),
+        content: utf8ToBase64(JSON.stringify(envelopeObj)),
         branch: (syncMeta.branch || "main").trim()
       };
       if (sha) body.sha = sha;
 
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 15000);
+      const timer = setTimeout(() => controller.abort(), 25000);
       try {
         const resp = await fetch(url, {
           method: "PUT",
@@ -5793,11 +6125,12 @@ export default {
 
     function formatSyncErrorMessage(err) {
       const msg = (err && err.message) || "";
-      if (err && err.name === "AbortError") return "連線 GitHub 逾時（超過 15 秒），請稍後再試";
+      if (err && err.name === "AbortError") return "連線 GitHub 逾時（超過 25 秒），請稍後再試";
       if (msg === "AUTH_401") return "GitHub Token 無效或已過期，請重新產生 Fine-grained PAT";
       if (msg === "PERM_403") return "權限不足，請確認 Token 已授權該私人庫 Contents（Read and write）";
       if (msg === "REPO_404") return "找不到指定的 GitHub 儲存庫，請檢查帳號與私人庫名稱";
       if (msg === "WRONG_PASSPHRASE") return "解密失敗：端對端加密密碼不正確，已中止同步（本機資料未受影響）";
+      if (msg === "GZIP_UNSUPPORTED") return "目前瀏覽器版本過舊不支援 Gzip 解壓縮，請更新 iOS／iPadOS";
       if (msg === "FORMAT_INVALID") return "雲端檔案格式不符，請確認同步檔案路徑正確";
       return `同步失敗（${msg || "網路連線異常"}），變更已暫存本機`;
     }
@@ -5878,7 +6211,7 @@ export default {
       clearTimeout(autoPushTimer);
       autoPushTimer = setTimeout(() => {
         syncWithCloud({ silent: true, reason: "auto-edit" });
-      }, 5000);
+      }, 15000);
     }
 
     async function syncWithCloud(opts = {}) {
@@ -5904,7 +6237,49 @@ export default {
 
       try {
         for (let attempt = 0; attempt < 3; attempt++) {
-          const remote = await fetchRemoteGitHubFile();
+          const canFastCheck = !forcePush && attempt === 0 && Boolean(syncMeta.remoteSha);
+          const remote = await fetchRemoteGitHubFile({
+            ifNoneMatch: canFastCheck ? (syncMeta.remoteEtag || "") : "",
+            knownSha: canFastCheck ? (syncMeta.remoteSha || "") : ""
+          });
+
+          const remoteUnchanged = canFastCheck && remote.exists && (remote.notModified || (remote.sha && remote.sha === syncMeta.remoteSha));
+
+          // 快速通道 A：雲端未更動（304 / SHA 相符）且本機無新變更 → 直接跳過解密、資料庫重寫與畫面重繪
+          if (remoteUnchanged && !syncMeta.dirty) {
+            if (remote.etag && remote.etag !== syncMeta.remoteEtag) {
+              await saveSyncMetaKey("remoteEtag", remote.etag);
+            }
+            lastResumePullMs = Date.now();
+            lastSyncError = "";
+            if (!silent) showToast("已是最新資料（無需重新下載與寫入）！");
+            return true;
+          }
+
+          // 快速通道 B：雲端未更動，僅本機有新修改 → 直接壓縮加密上傳，免除無謂解密與重寫本機庫（若發生 409 衝突會自動退回完整合併重試）
+          if (remoteUnchanged && syncMeta.dirty && !isLocalUntouchedDemo()) {
+            const localPayload = buildSyncPayloadObject();
+            const encryptedEnv = await encryptSyncPayload(localPayload, syncMeta.passphrase);
+            let newSha = "";
+            try {
+              newSha = await putRemoteGitHubFile(encryptedEnv, remote.sha || syncMeta.remoteSha);
+            } catch (putErr) {
+              if (putErr && putErr.message === "CONFLICT_409" && attempt < 2) {
+                await saveSyncMetaKey("remoteEtag", "");
+                continue;
+              }
+              throw putErr;
+            }
+            await saveSyncMetaKey("remoteSha", newSha || "");
+            await saveSyncMetaKey("remoteEtag", "");
+            await saveSyncMetaKey("lastSyncedAt", nowIso());
+            await saveSyncMetaKey("dirty", false);
+            lastResumePullMs = Date.now();
+            lastSyncError = "";
+            if (!silent) showToast("雲端壓縮加密同步完成！");
+            return true;
+          }
+
           let remotePayload = null;
           let remoteFp = "";
 
@@ -5930,12 +6305,15 @@ export default {
           const needPush = forcePush || !remote.exists || finalFp !== remoteFp;
 
           let newSha = remote.sha;
+          let nextEtag = remote.etag || "";
           if (needPush) {
             const encryptedEnv = await encryptSyncPayload(finalPayload, syncMeta.passphrase);
             try {
               newSha = await putRemoteGitHubFile(encryptedEnv, remote.sha);
+              nextEtag = "";
             } catch (putErr) {
               if (putErr && putErr.message === "CONFLICT_409" && attempt < 2) {
+                await saveSyncMetaKey("remoteEtag", "");
                 continue; // 雙機同時寫入衝突：自動重拉合併重試
               }
               throw putErr;
@@ -5943,6 +6321,7 @@ export default {
           }
 
           await saveSyncMetaKey("remoteSha", newSha || "");
+          await saveSyncMetaKey("remoteEtag", nextEtag);
           await saveSyncMetaKey("lastSyncedAt", nowIso());
           await saveSyncMetaKey("dirty", false);
           lastResumePullMs = Date.now();
@@ -5951,7 +6330,7 @@ export default {
 
           if (!silent) {
             showToast(needPush
-              ? (forcePush ? "已以本機資料強制覆蓋雲端！" : "雲端加密同步完成！")
+              ? (forcePush ? "已以本機資料強制覆蓋雲端！" : "雲端壓縮加密同步完成！")
               : "已是最新資料，無需重新上傳！");
           }
           return true;
@@ -6023,6 +6402,7 @@ export default {
         return;
       }
 
+      const targetChanged = (owner !== syncMeta.owner || repo !== syncMeta.repo || branch !== syncMeta.branch || path !== syncMeta.path);
       await saveSyncMetaKey("owner", owner);
       await saveSyncMetaKey("repo", repo);
       await saveSyncMetaKey("branch", branch);
@@ -6030,6 +6410,10 @@ export default {
       await saveSyncMetaKey("token", token);
       await saveSyncMetaKey("passphrase", passphrase);
       await saveSyncMetaKey("autoSync", autoSync);
+      if (targetChanged) {
+        await saveSyncMetaKey("remoteSha", "");
+        await saveSyncMetaKey("remoteEtag", "");
+      }
       lastSyncError = "";
       updateSyncStatusUI();
 
@@ -6067,7 +6451,7 @@ export default {
     async function clearLocalSyncConfig() {
       if (!confirm("確定要清除本機的 GitHub 同步憑證與密碼嗎？（不會刪除本機任何記帳與投資紀錄）")) return;
       clearTimeout(autoPushTimer);
-      for (const k of ["owner", "repo", "token", "passphrase", "remoteSha", "lastSyncedAt"]) {
+      for (const k of ["owner", "repo", "token", "passphrase", "remoteSha", "remoteEtag", "lastSyncedAt"]) {
         await saveSyncMetaKey(k, "");
       }
       await saveSyncMetaKey("dirty", false);
@@ -6148,6 +6532,8 @@ export default {
         await saveSyncMetaKey("token", String(parsed.token).trim());
         await saveSyncMetaKey("passphrase", String(parsed.passphrase));
         await saveSyncMetaKey("autoSync", true);
+        await saveSyncMetaKey("remoteSha", "");
+        await saveSyncMetaKey("remoteEtag", "");
 
         if (parsed.workerUrl && !state.settings.workerUrl) {
           await saveSetting("workerUrl", String(parsed.workerUrl).trim());
