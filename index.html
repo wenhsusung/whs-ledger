@@ -55,12 +55,14 @@
     html.ios-standalone, html.ios-standalone body {
       height: 100vh;
     }
+    button, .seg-btn, .nav-item, .pill, .btn, .price-editable {
+      touch-action: manipulation;
+    }
     header {
       flex-shrink: 0;
       position: relative;
       z-index: 30;
-      background: rgba(15, 23, 42, 0.96);
-      backdrop-filter: blur(10px);
+      background: #0f172a;
       color: #fff;
       padding: calc(12px + env(safe-area-inset-top)) 14px 12px;
     }
@@ -217,7 +219,7 @@
       font-weight: 700;
       color: #475569;
       cursor: pointer;
-      transition: all 0.15s;
+      transition: background-color 0.12s, color 0.12s;
     }
     .seg-btn.active {
       background: #fff;
@@ -261,6 +263,9 @@
       padding: 12px;
       margin-bottom: 10px;
       background: #fff;
+      contain: layout style;
+      content-visibility: auto;
+      contain-intrinsic-size: auto 128px;
     }
     .holding-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
     .holding-sym { font-size: 16px; font-weight: 800; }
@@ -296,6 +301,9 @@
       padding: 10px 0;
       border-bottom: 1px solid var(--border);
       gap: 10px;
+      contain: layout style;
+      content-visibility: auto;
+      contain-intrinsic-size: auto 58px;
     }
     .tx-item:last-child { border-bottom: none; }
     .tx-main { flex: 1; min-width: 0; }
@@ -455,6 +463,9 @@
       gap: 8px;
       padding: 10px 0;
       border-bottom: 1px solid var(--border);
+      contain: layout style;
+      content-visibility: auto;
+      contain-intrinsic-size: auto 58px;
     }
     .snap-item:last-child { border-bottom: none; }
     .snap-main { flex: 1; min-width: 0; }
@@ -946,7 +957,7 @@
           <button class="pill" data-filter="US_STOCK" onclick="setTxFilter('US_STOCK', this)">🇺🇸 美股複委託</button>
         </div>
         <div class="form-group" style="margin-bottom:10px;">
-          <input type="text" id="tx-search" placeholder="搜尋股號、分類、帳戶或備註..." oninput="renderTransactions()" />
+          <input type="text" id="tx-search" placeholder="搜尋股號、分類、帳戶或備註..." oninput="onTxSearchInput()" />
         </div>
         <div id="tx-full-list"></div>
       </div>
@@ -959,7 +970,7 @@
           <div>
             <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-              目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.1.1</strong>（支援台股＋台北富邦美股複委託）
+              目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.2.0</strong>（支援台股＋台北富邦美股複委託）
             </div>
           </div>
           <button class="btn btn-dark" onclick="forceReloadApp()">🔄 重新載入頁面（套用最新更新）</button>
@@ -1180,7 +1191,7 @@
       </div>
 
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.1.1</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.2.0</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -1579,7 +1590,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.1.1";
+    const APP_VERSION = "v3.2.0";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -2326,6 +2337,51 @@ export default {
     let autoPushTimer = null;
     let lastResumePullMs = 0;
 
+    let currentActiveView = "dashboard";
+    let dirtyViews = { dashboard: true, portfolio: true, trends: true, transactions: true, settings: true };
+    let workerCodeRendered = false;
+    let txSearchTimer = null;
+
+    // 衍生計算快取（避免同一次資料狀態下重複排序與重算持股／餘額／明細）
+    let dataRevision = 0;
+    const derivedCache = {
+      rev: -1,
+      balances: null,
+      holdingsByMarket: {},
+      timeline: null,
+      monthlyStats: null
+    };
+
+    function invalidateDerivedCache() {
+      dataRevision++;
+      derivedCache.rev = -1;
+      derivedCache.balances = null;
+      derivedCache.holdingsByMarket = {};
+      derivedCache.timeline = null;
+      derivedCache.monthlyStats = null;
+    }
+
+    function ensureDerivedCacheRev() {
+      if (derivedCache.rev !== dataRevision) {
+        derivedCache.rev = dataRevision;
+        derivedCache.balances = null;
+        derivedCache.holdingsByMarket = {};
+        derivedCache.timeline = null;
+        derivedCache.monthlyStats = null;
+      }
+    }
+
+    // 共用數字格式器（避免在 iOS/iPadOS Safari 迴圈內反覆呼叫 toLocaleString 重建格式器）
+    const FMT_USD = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const FMT_TWD = new Intl.NumberFormat("zh-TW", { maximumFractionDigits: 0 });
+    const FMT_INT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+
+    function cmpStr(a, b) {
+      const sa = a == null ? "" : String(a);
+      const sb = b == null ? "" : String(b);
+      return sa < sb ? -1 : (sa > sb ? 1 : 0);
+    }
+
     let currentPortfolioMarket = "TW";
     let currentClosedMarket = "TW";
     let currentTxFilter = "ALL";
@@ -2378,12 +2434,12 @@ export default {
         let rounded = Math.round(safe * 100) / 100;
         if (Object.is(rounded, -0) || rounded === 0) rounded = 0;
         const sign = showSign ? (rounded > 0 ? "+" : (rounded < 0 ? "-" : "")) : (rounded < 0 ? "-" : "");
-        return `${sign}US$ ${Math.abs(rounded).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        return `${sign}US$ ${FMT_USD.format(Math.abs(rounded))}`;
       }
       let rounded = Math.round(safe);
       if (Object.is(rounded, -0) || rounded === 0) rounded = 0;
       const sign = showSign ? (rounded > 0 ? "+" : (rounded < 0 ? "-" : "")) : (rounded < 0 ? "-" : "");
-      return `${sign}NT$ ${Math.abs(rounded).toLocaleString("zh-TW")}`;
+      return `${sign}NT$ ${FMT_TWD.format(Math.abs(rounded))}`;
     }
 
     // IndexedDB 初始化
@@ -2509,7 +2565,8 @@ export default {
       state.stockTrades = state.allStockTrades.filter(t => t && !t.deletedAt);
       state.assetSnapshots = state.allAssetSnapshots
         .filter(s => s && s.date && !s.deletedAt)
-        .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+        .sort((a, b) => cmpStr(a.date, b.date));
+      invalidateDerivedCache();
     }
 
     async function saveSetting(key, value, customTs) {
@@ -2517,6 +2574,7 @@ export default {
       state.settings[key] = value;
       state.settingTimestamps[key] = ts;
       await idbPut("settings", { key, value, updatedAt: ts });
+      invalidateDerivedCache();
     }
 
     async function saveSyncMetaKey(key, value) {
@@ -2596,8 +2654,10 @@ export default {
       rebuildActiveState();
     }
 
-    // 計算各帳戶即時餘額（連動日常收支、跨幣別轉帳、台美股交割）
+    // 計算各帳戶即時餘額（連動日常收支、跨幣別轉帳、台美股交割；依資料版本快取）
     function computeAccountBalances() {
+      ensureDerivedCacheRev();
+      if (derivedCache.balances) return derivedCache.balances;
       const balMap = {};
       state.accounts.forEach(a => { balMap[a.id] = Number(a.initialBalance) || 0; });
 
@@ -2635,20 +2695,26 @@ export default {
         const v = Number(balMap[k].toFixed(4));
         balMap[k] = Object.is(v, -0) ? 0 : v;
       });
+      derivedCache.balances = balMap;
       return balMap;
     }
 
-    // 計算指定市場（TW 或 US）持股部位（移動加權平均法；同日交易優先序：買進/配股 → 賣出/配息）
-    function computeHoldings(market, includeClosed = false) {
+    // 計算指定市場（TW 或 US）完整持股＋已清倉部位並快取（單次掃描，避免重複排序與計算）
+    function getMarketHoldingsBundle(market) {
+      ensureDerivedCacheRev();
+      if (derivedCache.holdingsByMarket[market]) {
+        return derivedCache.holdingsByMarket[market];
+      }
+
       const typeOrder = { BUY: 1, STOCK_DIVIDEND: 2, SELL: 3, CASH_DIVIDEND: 4 };
       const trades = state.stockTrades
         .filter(t => (t.market || "TW") === market)
         .sort((a, b) => {
-          const d = (a.date || "").localeCompare(b.date || "");
+          const d = cmpStr(a.date, b.date);
           if (d !== 0) return d;
           const o = (typeOrder[a.tradeType] || 9) - (typeOrder[b.tradeType] || 9);
           if (o !== 0) return o;
-          return String(a.id || "").localeCompare(String(b.id || ""));
+          return cmpStr(a.id, b.id);
         });
 
       const map = {};
@@ -2711,7 +2777,9 @@ export default {
         }
       }
 
-      const holdings = [];
+      const all = [];
+      const open = [];
+      const closed = [];
       for (const sym of Object.keys(map)) {
         const h = map[sym];
         if (h.shares <= 0.00001 && h.trades.length === 0) continue;
@@ -2725,7 +2793,7 @@ export default {
         const totalReturn = unrealizedPnl + h.realizedPnl + h.totalDividends;
         const isClosed = h.shares <= 0.00001;
         const closedReturnPct = h.totalBoughtCost > 0 ? ((h.realizedPnl + h.totalDividends) / h.totalBoughtCost) * 100 : 0;
-        holdings.push({
+        const item = {
           ...h,
           avgCost,
           currentPrice,
@@ -2735,15 +2803,34 @@ export default {
           totalReturn,
           isClosed,
           closedReturnPct
-        });
+        };
+        all.push(item);
+        if (isClosed) closed.push(item);
+        else open.push(item);
       }
-      return includeClosed ? holdings : holdings.filter(h => h.shares > 0.00001);
+
+      closed.sort((a, b) => cmpStr(b.lastTradeDate, a.lastTradeDate) || cmpStr(a.symbol, b.symbol));
+      const bundle = { all, open, closed };
+      derivedCache.holdingsByMarket[market] = bundle;
+      return bundle;
+    }
+
+    function computeHoldings(market, includeClosed = false) {
+      const bundle = getMarketHoldingsBundle(market);
+      return includeClosed ? bundle.all : bundle.open;
     }
 
     // 渲染總覽頁
-    function renderDashboard() {
+    function updateHeaderFxPill() {
       const fx = Number(state.settings.usdTwdRate) || 32.45;
-      document.getElementById("header-fx-btn").textContent = `USD/TWD ${fx.toFixed(2)}`;
+      const fxBtn = document.getElementById("header-fx-btn");
+      if (fxBtn) fxBtn.textContent = `USD/TWD ${fx.toFixed(2)}`;
+    }
+
+    function renderDashboard() {
+      dirtyViews.dashboard = false;
+      const fx = Number(state.settings.usdTwdRate) || 32.45;
+      updateHeaderFxPill();
       document.getElementById("hero-fx-note").textContent = `採用匯率 1 USD = ${fx.toFixed(2)} TWD`;
 
       const balMap = computeAccountBalances();
@@ -2793,9 +2880,9 @@ export default {
 
       document.getElementById("dash-net-worth").textContent = fmtMoney(grandNetWorth, "TWD");
       document.getElementById("dash-tw-total").textContent = fmtMoney(twTotal, "TWD");
-      document.getElementById("dash-tw-sub").textContent = `現金 ${Math.round(twCashTotal).toLocaleString()}｜台股 ${Math.round(twStockVal).toLocaleString()}`;
+      document.getElementById("dash-tw-sub").textContent = `現金 ${FMT_TWD.format(Math.round(twCashTotal))}｜台股 ${FMT_TWD.format(Math.round(twStockVal))}`;
       document.getElementById("dash-us-total-usd").textContent = fmtMoney(usTotalUsd, "USD");
-      document.getElementById("dash-us-total-twd").textContent = `折合 ${fmtMoney(usTotalTwd, "TWD")}（美股 $${Math.round(usStockVal).toLocaleString("en-US")}）`;
+      document.getElementById("dash-us-total-twd").textContent = `折合 ${fmtMoney(usTotalTwd, "TWD")}（美股 $${FMT_INT.format(Math.round(usStockVal))}）`;
 
       // 本月日常收支（僅計 TWD 或換算成 TWD 的日常 EXPENSE / INCOME，嚴格排除 TRANSFER 與 STOCK）
       const ym = todayStr().slice(0, 7);
@@ -2852,6 +2939,8 @@ export default {
     }
 
     function getUnifiedTimeline() {
+      ensureDerivedCacheRev();
+      if (derivedCache.timeline) return derivedCache.timeline;
       const accMap = {};
       state.accounts.forEach(a => { accMap[a.id] = a; });
       const items = [];
@@ -2958,7 +3047,9 @@ export default {
         });
       });
 
-      return items.sort((a, b) => (b.date || "").localeCompare(a.date || "") || String(b.rawId || "").localeCompare(String(a.rawId || "")));
+      items.sort((a, b) => cmpStr(b.date, a.date) || cmpStr(b.rawId, a.rawId));
+      derivedCache.timeline = items;
+      return items;
     }
 
     function renderRecentList() {
@@ -2986,10 +3077,15 @@ export default {
 
     // 投資庫存頁
     function setPortfolioMarket(mkt) {
+      const changed = currentPortfolioMarket !== mkt;
       currentPortfolioMarket = mkt;
       document.getElementById("port-tab-tw").classList.toggle("active", mkt === "TW");
       document.getElementById("port-tab-us").classList.toggle("active", mkt === "US");
-      renderPortfolio();
+      if (currentActiveView === "portfolio") {
+        if (changed || dirtyViews.portfolio) renderPortfolio();
+      } else {
+        dirtyViews.portfolio = true;
+      }
     }
 
     function getPnlClass(val, market = "TW") {
@@ -3030,11 +3126,13 @@ export default {
     }
 
     function renderPortfolio() {
+      dirtyViews.portfolio = false;
       const mkt = currentPortfolioMarket;
       const cur = mkt === "US" ? "USD" : "TWD";
       const fx = Number(state.settings.usdTwdRate) || 32.45;
-      const holdings = computeHoldings(mkt);
-      const closedList = computeClosedPositions(mkt);
+      const bundle = getMarketHoldingsBundle(mkt);
+      const holdings = bundle.open;
+      const closedList = bundle.closed;
       const colorMode = state.settings.pnlColorMode || "AUTO";
       const isGreenUp = colorMode === "US_ALL" || (colorMode === "AUTO" && mkt === "US");
 
@@ -3094,7 +3192,7 @@ export default {
         const isUp = h.unrealizedPnl >= 0;
         const priceDisplay = mkt === "US" ? `$${h.currentPrice.toFixed(2)}` : h.currentPrice.toFixed(2);
         const avgDisplay = mkt === "US" ? `$${h.avgCost.toFixed(2)}` : h.avgCost.toFixed(2);
-        const sharesDisplay = Number.isInteger(h.shares) ? h.shares.toLocaleString() : h.shares.toFixed(4);
+        const sharesDisplay = Number.isInteger(h.shares) ? FMT_INT.format(h.shares) : h.shares.toFixed(4);
         return `
           <div class="holding-card">
             <div class="holding-top">
@@ -3145,6 +3243,7 @@ export default {
       const updated = { ...prev, currentPrice: val, updatedAt: todayStr(), updatedAtIso: nowIso() };
       state.stockQuotes[key] = updated;
       await idbPut("stock_quotes", updated);
+      invalidateDerivedCache();
       await syncTodayAutoSnapshot(false);
       markDirtyAndScheduleSync();
       refreshAllViews();
@@ -3152,9 +3251,7 @@ export default {
     }
 
     function computeClosedPositions(market) {
-      return computeHoldings(market, true)
-        .filter(h => h.shares <= 0.00001 && h.trades.length > 0)
-        .sort((a, b) => (b.lastTradeDate || "").localeCompare(a.lastTradeDate || "") || a.symbol.localeCompare(b.symbol));
+      return getMarketHoldingsBundle(market).closed;
     }
 
     function openClosedPositionsModal(market) {
@@ -3380,6 +3477,7 @@ export default {
         await saveSetting("quoteUpdatedAt", `${todayStr()} ${nowStr}`, tsIso);
 
         succeeded = true;
+        invalidateDerivedCache();
         await syncTodayAutoSnapshot(false);
         markDirtyAndScheduleSync();
         refreshAllViews();
@@ -3422,7 +3520,13 @@ export default {
       renderTransactions();
     }
 
+    function onTxSearchInput() {
+      clearTimeout(txSearchTimer);
+      txSearchTimer = setTimeout(renderTransactions, 80);
+    }
+
     function renderTransactions() {
+      dirtyViews.transactions = false;
       const kw = (document.getElementById("tx-search").value || "").trim().toLowerCase();
       let items = getUnifiedTimeline();
       if (currentTxFilter !== "ALL") {
@@ -4016,6 +4120,7 @@ export default {
         const qItem = { key: qKey, market: mkt, symbol, name, currentPrice: price, prevClose: price, updatedAt: trade.date, updatedAtIso: ts };
         state.stockQuotes[qKey] = qItem;
         await idbPut("stock_quotes", qItem);
+        invalidateDerivedCache();
       }
 
       resetEntryFormFields();
@@ -4031,6 +4136,7 @@ export default {
 
     // 設定頁功能
     function renderSettings() {
+      dirtyViews.settings = false;
       document.getElementById("app-version-top").textContent = APP_VERSION;
       document.getElementById("app-version-footer").textContent = APP_VERSION;
       const cMode = state.settings.pnlColorMode || "AUTO";
@@ -4053,7 +4159,10 @@ export default {
       document.getElementById("set-tw-discount").value = state.settings.twFeeDiscount ?? 0.28;
       document.getElementById("set-usd-twd").value = state.settings.usdTwdRate ?? 32.45;
       document.getElementById("set-worker-url").value = state.settings.workerUrl || "";
-      document.getElementById("worker-code-preview").textContent = WORKER_TEMPLATE_CODE;
+      if (!workerCodeRendered) {
+        document.getElementById("worker-code-preview").textContent = WORKER_TEMPLATE_CODE;
+        workerCodeRendered = true;
+      }
       renderSyncSettingsUI();
       renderSettingsAccountsList();
     }
@@ -4619,7 +4728,7 @@ export default {
     }
 
     function getFilteredSnapshots() {
-      const sorted = state.assetSnapshots.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const sorted = state.assetSnapshots;
       if (!sorted.length || currentTrendRange === "ALL") return sorted;
 
       const now = new Date();
@@ -4663,7 +4772,7 @@ export default {
       }
       if (abs >= 100000000) return `${sign}${(abs / 100000000).toFixed(1)}億`;
       if (abs >= 10000) return `${sign}${(abs / 10000).toFixed(abs >= 1000000 ? 0 : 1)}萬`;
-      return `${sign}${Math.round(abs).toLocaleString("zh-TW")}`;
+      return `${sign}${FMT_TWD.format(Math.round(abs))}`;
     }
 
     function selectTrendPoint(dateStr) {
@@ -4672,6 +4781,7 @@ export default {
     }
 
     function renderTrends() {
+      dirtyViews.trends = false;
       const snaps = getFilteredSnapshots();
       const cur = currentTrendMetric === "US_STOCK" ? "USD" : "TWD";
       const mktForColor = currentTrendMetric === "US_STOCK" ? "US" : "TW";
@@ -5001,13 +5111,15 @@ export default {
     }
 
     function computeMonthlyInvestmentStats() {
+      ensureDerivedCacheRev();
+      if (derivedCache.monthlyStats) return derivedCache.monthlyStats;
       const typeOrder = { BUY: 1, STOCK_DIVIDEND: 2, SELL: 3, CASH_DIVIDEND: 4 };
       const sorted = state.stockTrades.slice().sort((a, b) => {
-        const d = (a.date || "").localeCompare(b.date || "");
+        const d = cmpStr(a.date, b.date);
         if (d !== 0) return d;
         const o = (typeOrder[a.tradeType] || 9) - (typeOrder[b.tradeType] || 9);
         if (o !== 0) return o;
-        return String(a.id || "").localeCompare(String(b.id || ""));
+        return cmpStr(a.id, b.id);
       });
 
       const posMap = {}; // `${market}_${symbol}` -> { shares, totalCost }
@@ -5053,7 +5165,9 @@ export default {
         }
       }
 
-      return Object.values(monthMap).sort((a, b) => b.ym.localeCompare(a.ym) || a.market.localeCompare(b.market));
+      const result = Object.values(monthMap).sort((a, b) => cmpStr(b.ym, a.ym) || cmpStr(a.market, b.market));
+      derivedCache.monthlyStats = result;
+      return result;
     }
 
     function renderMonthlyInvestmentCashflow() {
@@ -5098,7 +5212,7 @@ export default {
 
     function renderSnapshotsList() {
       const el = document.getElementById("trend-snapshots-list");
-      const list = state.assetSnapshots.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      const list = state.assetSnapshots.slice().reverse();
       if (!list.length) {
         el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:10px 0;">尚無歷史快照</div>`;
         return;
@@ -6069,20 +6183,47 @@ export default {
       updateSyncStatusUI();
     });
 
-    function switchView(viewName) {
-      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
-      document.getElementById(`view-${viewName}`).classList.add("active");
-      document.querySelectorAll(".nav-item").forEach(n => n.classList.toggle("active", n.dataset.view === viewName));
-      const scroller = document.getElementById("app-scroll");
-      if (scroller) scroller.scrollTop = 0;
+    const VIEW_RENDERERS = {
+      dashboard: renderDashboard,
+      portfolio: renderPortfolio,
+      trends: renderTrends,
+      transactions: renderTransactions,
+      settings: renderSettings
+    };
+
+    function renderViewIfDirty(viewName) {
+      if (!dirtyViews[viewName]) return;
+      const fn = VIEW_RENDERERS[viewName];
+      if (fn) fn();
     }
 
+    function switchView(viewName) {
+      if (!VIEW_RENDERERS[viewName]) return;
+      const changed = currentActiveView !== viewName;
+      currentActiveView = viewName;
+
+      if (changed) {
+        document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === `view-${viewName}`));
+        document.querySelectorAll(".nav-item").forEach(n => n.classList.toggle("active", n.dataset.view === viewName));
+      }
+
+      renderViewIfDirty(viewName);
+
+      const scroller = document.getElementById("app-scroll");
+      if (scroller && scroller.scrollTop !== 0) {
+        scroller.scrollTop = 0;
+      }
+    }
+
+    // 僅重繪目前可見分頁，其餘隱藏分頁標記髒狀態待切入時再按需渲染（大幅減少背景同步與記帳卡頓）
     function refreshAllViews() {
-      renderDashboard();
-      renderPortfolio();
-      renderTrends();
-      renderTransactions();
-      renderSettings();
+      dirtyViews.dashboard = true;
+      dirtyViews.portfolio = true;
+      dirtyViews.trends = true;
+      dirtyViews.transactions = true;
+      dirtyViews.settings = true;
+      updateHeaderFxPill();
+      renderViewIfDirty(currentActiveView);
       const closedModal = document.getElementById("closed-positions-modal");
       if (closedModal && closedModal.classList.contains("open")) {
         renderClosedPositionsModal();
