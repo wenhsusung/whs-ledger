@@ -825,7 +825,7 @@
         <div class="ipad-col">
           <div class="card">
             <div class="card-title">
-              <span>本月日常收支（已排除買股與換匯）</span>
+              <span>本月日常收支（已排除買股與換匯；美金依目前匯率折算）</span>
               <span id="dash-month-label" style="font-size:12px;">2026-12</span>
             </div>
             <div class="stat-row">
@@ -1021,7 +1021,7 @@
             <div>
               <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
               <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.3</strong>（支援台股＋台北富邦美股複委託）
+                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.4</strong>（支援台股＋台北富邦美股複委託）
               </div>
             </div>
           </div>
@@ -1107,6 +1107,9 @@
             <li>前往 GitHub <strong>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</strong>，於 Repository access 選擇 <strong>Only select repositories</strong> 並勾選剛建的私人庫，在 Permissions → Repository permissions 將 <strong>Contents</strong> 設為 <strong>Read and write</strong>。</li>
             <li>將帳號、私人庫名、Token 與自訂加密密碼填入上方並按「儲存並立即同步」，再用「複製配對碼」透過通用剪貼簿貼到 iPad 即可完成雙機綁定。</li>
           </ol>
+          <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:7px 9px;margin:6px 0;line-height:1.55;">
+            ⚠️ <strong>關於 Git 歷史版本</strong>：每次同步都會在私人庫新增一個 commit，舊版密文會永久留在 Git 歷史中，儲存庫也會隨時間變大。「以本機強制覆蓋雲端」只會覆蓋最新版本，<strong>無法清除</strong>以舊密碼加密的歷史版本；若懷疑舊密碼外洩，請改用全新的私人庫並更換 Token。
+          </div>
           <div style="display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;">
             <button type="button" class="btn" onclick="testGitHubSyncConnection()">🔍 測試連線</button>
             <button type="button" class="btn btn-danger" onclick="forcePushLocalToCloud()">⬆️ 以本機強制覆蓋雲端</button>
@@ -1197,6 +1200,9 @@
             <input type="number" step="1" id="set-us-div-tax" />
           </div>
         </div>
+        <div style="font-size:11px;color:var(--text-muted);margin:-4px 0 10px;">
+          SEC 費率每年會調整，且可能另有 FINRA TAF 等規費；實際金額請以富邦對帳單為準。
+        </div>
         <div class="form-row">
           <div class="form-group">
             <label>台股電子下單手續費折數</label>
@@ -1205,6 +1211,15 @@
           <div class="form-group">
             <label>美元兌台幣基準匯率 (USD/TWD)</label>
             <input type="number" step="0.01" id="set-usd-twd" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>台股債券型 ETF 證交稅率（%）</label>
+            <input type="number" step="0.01" id="set-tw-bond-tax" placeholder="停徵期間填 0" />
+          </div>
+          <div class="form-group" style="display:flex;align-items:flex-end;font-size:11px;color:var(--text-muted);line-height:1.45;">
+            債券 ETF 停徵證交稅的期限為 2026/12/31，是否延長請自行確認；若恢復課徵，ETF 稅率一般為 0.1%。
           </div>
         </div>
         <button class="btn btn-primary" onclick="saveFeeSettings()">💾 儲存費率與匯率設定</button>
@@ -1226,6 +1241,7 @@
             <li>登入 Cloudflare 免費帳號 → 左側選單進入 <strong>Workers &amp; Pages</strong> → 點擊 <strong>Create</strong> → <strong>Create Worker</strong>。</li>
             <li>命名後點擊 <strong>Deploy</strong>，接著點右上角 <strong>Edit code</strong>，將預設程式碼全選刪除並貼上複製的 <code>worker.js</code>，按 <strong>Deploy</strong>。</li>
             <li>複製產生的 <code>https://...workers.dev</code> 網址貼回上方欄位儲存，即可在「投資庫存」一鍵同步台股、美股與 USD/TWD 匯率。</li>
+            <li>（選用）在 <code>worker.js</code> 頂端將 <code>ACCESS_KEY</code> 設為自訂金鑰，並把網址改成 <code>https://...workers.dev/?key=你的金鑰</code>，可避免他人盜用你的 Worker 額度。</li>
           </ol>
           <div id="worker-code-preview" class="code-box"></div>
         </details>
@@ -1246,7 +1262,7 @@
       </div>
 
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.3.3</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.3.4</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -1379,6 +1395,13 @@
               <option value="BOND_ETF">債券型 ETF (證交稅 0%)</option>
             </select>
           </div>
+        </div>
+
+        <div id="stk-daytrade-row" class="form-group" style="display:none;margin-top:-4px;">
+          <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;">
+            <input type="checkbox" id="stk-daytrade" style="width:auto;margin:0;" onchange="recalcStockCosts()" />
+            現股當沖賣出（僅一般個股；證交稅減半為 0.15%，適用期限請自行確認）
+          </label>
         </div>
 
         <div class="form-row">
@@ -1645,13 +1668,19 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.3.3";
+    const APP_VERSION = "v3.3.4";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
- * 智慧記帳本 — 無狀態台股＋美股＋匯率報價轉發器 (Cloudflare Worker v2.2.0)
+ * 智慧記帳本 — 無狀態台股＋美股＋匯率報價轉發器 (Cloudflare Worker v2.3.0)
  * -------------------------------------------------------------------------
- * 針對「報價與券商 App 收盤價不一致」的關鍵修正：
+ * v2.3.0：
+ * - 國定假日／颱風假休市日：MIS 資料日期不是今天時不再視為「盤中即時」，twMarketStatus 也不會誤報 LIVE。
+ * - 昨收 prevClose 改由日 K 收盤陣列推算（舊版 range=2d 的 chartPreviousClose 實為「前兩日」收盤）。
+ * - 超過單次檔數上限的代號改以 ignored 欄位回報，前端會提示，不再默默略過。
+ * - 新增選用 ACCESS_KEY：設定後需以 ?key= 呼叫，避免他人盜用額度。
+ *
+ * v2.2.0 針對「報價與券商 App 收盤價不一致」的關鍵修正：
  * 1. 解決 openapi.twse.com.tw 延遲半天的問題：
  *    改以「證交所主站 www.twse.com.tw (STOCK_DAY_ALL)」＋「證交所即時 MIS」為主力，
  *    並以實際交易日期 (tradeDate: YYYYMMDD) 比對新舊，絕不讓過期 OpenAPI 覆蓋當日收盤價。
@@ -1664,7 +1693,10 @@
  *    USD/TWD 雙重匯率備援、全管線並行與逾時防呆。
  */
 
-const WORKER_VERSION = "2.2.0";
+const WORKER_VERSION = "2.3.0";
+
+// 選用：設定存取金鑰後，前端 Worker 網址需加上 ?key=你的金鑰 才能呼叫（留空則不檢查）
+const ACCESS_KEY = "";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -1832,7 +1864,7 @@ function mergeTwQuotes(baseMap, incomingMap) {
 /**
  * 來源 A：證交所即時 MIS（盤中即時價；收盤後全晚保留當日最終成交價 z 與日期 d）
  */
-async function fetchTwMisQuotes(symbols, isTwTradingHours) {
+async function fetchTwMisQuotes(symbols, isTwTradingHours, todayYmd = "") {
   if (!symbols.length) return {};
   const result = {};
 
@@ -1868,6 +1900,8 @@ async function fetchTwMisQuotes(symbols, isTwTradingHours) {
         const bestBid = firstValidBookPrice(item.b);
         const bestAsk = firstValidBookPrice(item.a);
         const yClose = parseNum(item.y);
+        // 休市日（國定假日、颱風假）MIS 的資料日期不是今天，不可當成盤中即時報價
+        const liveSession = isTwTradingHours && (!tradeDate || !todayYmd || tradeDate === todayYmd);
 
         let price = NaN;
         let priority = 0;
@@ -1876,9 +1910,9 @@ async function fetchTwMisQuotes(symbols, isTwTradingHours) {
         if (lastTrade > 0) {
           price = lastTrade;
           // 盤中 MIS 成交價最高優先；盤後 MIS 真實成交價次於官方收盤表但高於估計值
-          priority = isTwTradingHours ? 100 : 80;
-          quoteType = isTwTradingHours ? "LIVE_TRADE" : "MIS_CLOSE";
-        } else if (isTwTradingHours) {
+          priority = liveSession ? 100 : 80;
+          quoteType = liveSession ? "LIVE_TRADE" : "MIS_CLOSE";
+        } else if (liveSession) {
           // 僅在盤中允許以五檔委買賣價遞補（含漲跌停鎖死）
           if (bestBid > 0 && bestAsk > 0) {
             price = Number(((bestBid + bestAsk) / 2).toFixed(2));
@@ -2073,8 +2107,8 @@ async function fetchTwOpenApiClose(symbols) {
  */
 async function fetchYahooQuote(yahooSymbol, cacheTtl = 20, tzOffsetHours = -5) {
   const endpoints = [
-    \`https://query1.finance.yahoo.com/v8/finance/chart/\${encodeURIComponent(yahooSymbol)}?interval=1d&range=2d\`,
-    \`https://query2.finance.yahoo.com/v8/finance/chart/\${encodeURIComponent(yahooSymbol)}?interval=1d&range=2d\`
+    \`https://query1.finance.yahoo.com/v8/finance/chart/\${encodeURIComponent(yahooSymbol)}?interval=1d&range=5d\`,
+    \`https://query2.finance.yahoo.com/v8/finance/chart/\${encodeURIComponent(yahooSymbol)}?interval=1d&range=5d\`
   ];
 
   for (const url of endpoints) {
@@ -2092,13 +2126,31 @@ async function fetchYahooQuote(yahooSymbol, cacheTtl = 20, tzOffsetHours = -5) {
       );
       if (!resp.ok) continue;
       const data = await resp.json();
-      const meta = data?.chart?.result?.[0]?.meta;
+      const chartResult = data?.chart?.result?.[0];
+      const meta = chartResult?.meta;
       if (!meta) continue;
 
       const rawPrice = parseNum(meta.regularMarketPrice ?? meta.previousClose ?? meta.chartPreviousClose);
       if (!(rawPrice > 0)) continue;
-      const rawPrev = parseNum(meta.chartPreviousClose ?? meta.previousClose);
       const tradeDate = epochToDateStr(meta.regularMarketTime, tzOffsetHours);
+
+      // 前一交易日收盤：由日 K 收盤陣列推算
+      // （range 大於 1d 時 chartPreviousClose 是「整個查詢區間開始前」的收盤，並非昨收）
+      const stamps = Array.isArray(chartResult.timestamp) ? chartResult.timestamp : [];
+      const closes = chartResult?.indicators?.quote?.[0]?.close || [];
+      const bars = [];
+      for (let i = 0; i < stamps.length; i++) {
+        const c = parseNum(closes[i]);
+        if (c > 0) bars.push({ d: epochToDateStr(stamps[i], tzOffsetHours), c });
+      }
+      let rawPrev = NaN;
+      if (bars.length >= 2) {
+        const lastBar = bars[bars.length - 1];
+        rawPrev = lastBar.d === tradeDate ? bars[bars.length - 2].c : lastBar.c;
+      } else if (bars.length === 1 && bars[0].d !== tradeDate) {
+        rawPrev = bars[0].c;
+      }
+      if (!(rawPrev > 0)) rawPrev = parseNum(meta.previousClose ?? meta.chartPreviousClose);
 
       return {
         price: Number(rawPrice.toFixed(4)),
@@ -2152,7 +2204,7 @@ async function fetchTaiwanPipeline(twSymbols, timeInfo) {
 
   if (isTwTradingHours) {
     // 盤中 (09:00~13:35)：優先即時 MIS，漏掉的才查收盤表
-    merged = await fetchTwMisQuotes(twSymbols, true);
+    merged = await fetchTwMisQuotes(twSymbols, true, todayYmd);
     const missing = twSymbols.filter(s => !merged[s]);
     if (missing.length > 0) {
       const [wwwClose, openApiClose] = await Promise.all([
@@ -2166,7 +2218,7 @@ async function fetchTaiwanPipeline(twSymbols, timeInfo) {
     // 非盤中（含平日盤後 13:35~23:59 與週末）：
     // 同時查 MIS、證交所主站 www.twse.com.tw 與 TPEx/TWSE OpenAPI，依 tradeDate 擇優合併！
     const [misRes, wwwRes, openApiRes] = await Promise.all([
-      fetchTwMisQuotes(twSymbols, false),
+      fetchTwMisQuotes(twSymbols, false, todayYmd),
       fetchTwseMainClose(twSymbols),
       fetchTwOpenApiClose(twSymbols)
     ]);
@@ -2262,12 +2314,19 @@ export default {
 
     try {
       const url = new URL(request.url);
+      if (ACCESS_KEY && url.searchParams.get("key") !== ACCESS_KEY) {
+        return jsonResponse({ ok: false, error: "Unauthorized", version: WORKER_VERSION }, 401);
+      }
       const twParam = url.searchParams.get("tw") || url.searchParams.get("symbols") || "";
       const usParam = url.searchParams.get("us") || "";
       const wantFx = url.searchParams.get("fx") !== "0";
 
-      const twSymbols = parseSymbols(twParam, /^[0-9A-Z]{4,8}$/, MAX_TW_SYMBOLS);
-      const usSymbols = parseSymbols(usParam, /^[A-Z0-9.\\-^=]{1,12}$/, MAX_US_SYMBOLS);
+      const twAll = parseSymbols(twParam, /^[0-9A-Z]{4,8}$/, 500);
+      const usAll = parseSymbols(usParam, /^[A-Z0-9.\\-^=]{1,12}$/, 500);
+      const twSymbols = twAll.slice(0, MAX_TW_SYMBOLS);
+      const usSymbols = usAll.slice(0, MAX_US_SYMBOLS);
+      // 超過單次上限的代號回報給前端提示（Cloudflare 免費方案單次請求的子請求數有限，故不直接放寬上限）
+      const ignored = { tw: twAll.slice(MAX_TW_SYMBOLS), us: usAll.slice(MAX_US_SYMBOLS) };
 
       const timeInfo = getTaipeiTimeInfo();
 
@@ -2288,14 +2347,20 @@ export default {
         wantFx ? fetchUsdTwdRate() : Promise.resolve(null)
       ]);
 
+      // 只有在交易時段內、且確實取得「今天」日期的報價時才回報 LIVE（休市日回報 CLOSED）
+      const twQuoteList = Object.values(twQuotes || {});
+      const twLive = timeInfo.isTwTradingHours &&
+        (twQuoteList.length === 0 || twQuoteList.some(q => q && q.tradeDate === timeInfo.todayYmd));
+
       return jsonResponse({
         ok: true,
         version: WORKER_VERSION,
-        twMarketStatus: timeInfo.isTwTradingHours ? "LIVE" : "CLOSED",
+        twMarketStatus: twLive ? "LIVE" : "CLOSED",
         todayTaipei: timeInfo.todayYmd,
         tw: twQuotes,
         us: usQuotes,
         fx: fxResult ? { USD_TWD: fxResult.rate, source: fxResult.source } : {},
+        ignored,
         timestamp: new Date().toISOString()
       });
     } catch (err) {
@@ -2388,8 +2453,10 @@ export default {
     const SYNCED_SETTING_KEYS = [
       "twFeeDiscount", "twMinFeeBoard", "twMinFeeOdd",
       "usFeeRate", "usMinFee", "usSecFeeRate", "usDivTaxRate",
-      "usdTwdRate", "pnlColorMode", "workerUrl", "quoteStatus", "quoteUpdatedAt"
+      "usdTwdRate", "pnlColorMode", "quoteStatus", "quoteUpdatedAt", "twBondEtfTaxRate"
     ];
+    // 僅存於本機、不寫入雲端同步檔的設定（Worker 網址改由配對碼／JSON 備份轉移，與設定頁說明一致）
+    const LOCAL_ONLY_SETTING_KEYS = ["workerUrl"];
 
     let state = {
       allAccounts: [],
@@ -2408,8 +2475,9 @@ export default {
         twMinFeeOdd: 1,
         usFeeRate: 0.0025,       // 台北富邦證券網路牌告 0.25%
         usMinFee: 0,             // 台北富邦證券網路下單免低消 USD $0
-        usSecFeeRate: 0.0000206, // SEC 2026/4/2起 0.00206% 賣出交易所費
+        usSecFeeRate: 0.0000206, // SEC 賣出交易所費（費率會定期調整，請以券商對帳單為準）
         usDivTaxRate: 0.30,      // 美股股息預扣稅 30%
+        twBondEtfTaxRate: 0,     // 台股債券型 ETF 證交稅（停徵期間為 0；恢復課徵時一般為 0.001）
         usdTwdRate: 32.45,
         pnlColorMode: "AUTO",    // AUTO: 台紅美綠 | TW_ALL: 全紅漲綠跌 | US_ALL: 全綠漲紅跌
         workerUrl: "",
@@ -2431,7 +2499,8 @@ export default {
       remoteEtag: "",
       lastSyncedAt: "",
       dirty: false,
-      deviceId: ""
+      deviceId: "",
+      syncBaselineAt: "" // 上次「本機資料已完整併入雲端」的時間點，用於偵測長期離線裝置
     };
     let isAppBooted = false;
     let isSyncingNow = false;
@@ -2526,8 +2595,11 @@ export default {
       return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     }
 
-    function escJs(str) {
-      return String(str ?? "").replace(/\\/g, "\\\\").replace(/'/g, "\\'").replace(/"/g, "&quot;");
+    // 產生可安全放入 HTML 行內事件屬性（onclick="..."）的 JS 字串參數：
+    // 先以 JSON.stringify 轉成合法的 JS 字串常值，再做 HTML 跳脫，
+    // 避免 &#39; 等字元參照在 HTML 解碼後跳出字串造成 XSS（v3.3.4 取代舊版 escJs）
+    function jsArg(v) {
+      return escHtml(JSON.stringify(String(v ?? "")));
     }
 
     function numSetting(val, fallback) {
@@ -2605,7 +2677,7 @@ export default {
       });
     }
 
-    async function seedInitialData() {
+    async function seedInitialData(stampTs = DEMO_EPOCH) {
       const t = todayStr();
       const ym = t.slice(0, 7);
       const dayNow = parseInt(t.slice(8, 10), 10) || 1;
@@ -2660,11 +2732,11 @@ export default {
           netWorthTwd: Math.round(132000 + 127200 + (2950 + 2340) * 32.40), source: "MANUAL", note: "範例歷史月底快照"
         }
       ];
-      for (const a of demoAccounts) await idbPut("accounts", { ...a, updatedAt: DEMO_EPOCH, deletedAt: null });
-      for (const c of demoCash) await idbPut("cash_transactions", { ...c, updatedAt: DEMO_EPOCH, deletedAt: null });
-      for (const tr of demoTrades) await idbPut("stock_trades", { ...tr, updatedAt: DEMO_EPOCH, deletedAt: null });
-      for (const q of demoQuotes) await idbPut("stock_quotes", { ...q, updatedAtIso: DEMO_EPOCH });
-      for (const s of demoSnapshots) await idbPut("asset_snapshots", { ...s, updatedAt: DEMO_EPOCH, deletedAt: null });
+      for (const a of demoAccounts) await idbPut("accounts", { ...a, updatedAt: stampTs, deletedAt: null });
+      for (const c of demoCash) await idbPut("cash_transactions", { ...c, updatedAt: stampTs, deletedAt: null });
+      for (const tr of demoTrades) await idbPut("stock_trades", { ...tr, updatedAt: stampTs, deletedAt: null });
+      for (const q of demoQuotes) await idbPut("stock_quotes", { ...q, updatedAtIso: stampTs });
+      for (const s of demoSnapshots) await idbPut("asset_snapshots", { ...s, updatedAt: stampTs, deletedAt: null });
     }
 
     function rebuildActiveState() {
@@ -2893,7 +2965,9 @@ export default {
         if (h.shares <= 0.00001 && h.trades.length === 0) continue;
         const q = state.stockQuotes[`${market}_${sym}`];
         const avgCost = h.shares > 0 ? h.totalCost / h.shares : 0;
-        const currentPrice = q ? Number(q.currentPrice) : (avgCost || 0);
+        // 報價缺失或非正數時退回平均成本，避免 NaN 擴散到總資產與趨勢快照
+        const quotedPrice = q ? Number(q.currentPrice) : NaN;
+        const currentPrice = quotedPrice > 0 ? quotedPrice : (avgCost || 0);
         if (q && q.name && h.name === sym) h.name = q.name;
         const marketValue = h.shares * currentPrice;
         const unrealizedPnl = marketValue - h.totalCost;
@@ -2928,6 +3002,44 @@ export default {
       return includeClosed ? bundle.all : bundle.open;
     }
 
+    // ---- 賣超檢查（v3.3.4）：依時間序模擬持股，找出第一筆「賣出股數 > 當時持股」的交易 ----
+    const TRADE_TYPE_ORDER = { BUY: 1, STOCK_DIVIDEND: 2, SELL: 3, CASH_DIVIDEND: 4 };
+
+    function tradesForSymbol(market, symbol, excludeId) {
+      const sym = String(symbol || "").toUpperCase();
+      return state.stockTrades.filter(t =>
+        t.id !== excludeId &&
+        (t.market || "TW") === market &&
+        String(t.symbol || "").toUpperCase() === sym
+      );
+    }
+
+    function findOversellIssue(trades) {
+      const sorted = trades.slice().sort((a, b) => {
+        const d = cmpStr(a.date, b.date);
+        if (d !== 0) return d;
+        const o = (TRADE_TYPE_ORDER[a.tradeType] || 9) - (TRADE_TYPE_ORDER[b.tradeType] || 9);
+        if (o !== 0) return o;
+        return cmpStr(a.id, b.id);
+      });
+      let held = 0;
+      for (const t of sorted) {
+        const n = Number(t.shares) || 0;
+        if (t.tradeType === "BUY" || t.tradeType === "STOCK_DIVIDEND") {
+          held += n;
+        } else if (t.tradeType === "SELL") {
+          if (n > held + 1e-6) return { date: t.date || "", sell: n, held: Math.max(0, held) };
+          held -= n;
+        }
+      }
+      return null;
+    }
+
+    function fmtShares(n) {
+      const v = Number(n) || 0;
+      return Number.isInteger(v) ? FMT_INT.format(v) : String(Number(v.toFixed(4)));
+    }
+
     // 渲染總覽頁
     function updateHeaderFxPill() {
       const fx = Number(state.settings.usdTwdRate) || 32.45;
@@ -2960,7 +3072,7 @@ export default {
           <div class="acc-item">
             <div class="acc-name">
               <span>${escHtml(acc.name)}</span>
-              <span class="badge ${cur === 'USD' ? 'badge-usd' : 'badge-twd'}">${cur}</span>
+              <span class="badge ${cur === 'USD' ? 'badge-usd' : 'badge-twd'}">${escHtml(cur)}</span>
             </div>
             <div class="acc-bal" style="color:${displayNeg ? '#dc2626' : '#0f172a'}">${fmtMoney(bal, cur)}</div>
           </div>
@@ -3046,6 +3158,14 @@ export default {
       `;
     }
 
+    // 取得紀錄建立順序（genId 內含 13 位毫秒時間戳），用於同一天內由新到舊排序
+    function entrySeq(rec) {
+      const m = /_(\d{13})_/.exec(String((rec && rec.id) || ""));
+      if (m) return Number(m[1]);
+      const t = Date.parse((rec && rec.updatedAt) || "");
+      return Number.isFinite(t) ? t : 0;
+    }
+
     function getUnifiedTimeline() {
       ensureDerivedCacheRev();
       if (derivedCache.timeline) return derivedCache.timeline;
@@ -3076,6 +3196,7 @@ export default {
           items.push({
             kind: "TRANSFER",
             rawId: tx.id,
+            seq: entrySeq(tx),
             store: "cash_transactions",
             date: tx.date,
             title,
@@ -3088,6 +3209,7 @@ export default {
           items.push({
             kind: "CASH",
             rawId: tx.id,
+            seq: entrySeq(tx),
             store: "cash_transactions",
             date: tx.date,
             title: `${tx.category}${tx.note ? " — " + tx.note : ""}`,
@@ -3141,11 +3263,12 @@ export default {
           ? `配股 ${shares} 股`
           : (tr.tradeType === "CASH_DIVIDEND"
             ? `實領股息（扣稅費 ${fmtMoney(fee + tax, cur)}）`
-            : `${shares} 股 @ ${mkt === "US" ? "$" + price.toFixed(2) : price}（費稅 ${fmtMoney(fee + tax, cur)}）`);
+            : `${shares} 股 @ ${mkt === "US" ? "$" + price.toFixed(2) : price}${tr.dayTrade ? "（當沖）" : ""}（費稅 ${fmtMoney(fee + tax, cur)}）`);
 
         items.push({
           kind: mkt === "US" ? "US_STOCK" : "TW_STOCK",
           rawId: tr.id,
+          seq: entrySeq(tr),
           store: "stock_trades",
           date: tr.date,
           title: `${flag} ${typeLabel} ${tr.symbol}${tr.name && tr.name !== tr.symbol ? " " + tr.name : ""}`,
@@ -3155,7 +3278,7 @@ export default {
         });
       });
 
-      items.sort((a, b) => cmpStr(b.date, a.date) || cmpStr(b.rawId, a.rawId));
+      items.sort((a, b) => cmpStr(b.date, a.date) || ((b.seq || 0) - (a.seq || 0)) || cmpStr(b.rawId, a.rawId));
       derivedCache.timeline = items;
       return items;
     }
@@ -3176,7 +3299,7 @@ export default {
           <div class="tx-right">
             <div class="tx-amt" style="color:${item.amtColor}">${item.amtText}</div>
             <div class="tx-actions">
-              <button type="button" class="btn-edit-mini" onclick="openEditEntryModal('${escJs(item.store)}', '${escJs(item.rawId)}', false)">✎ 編輯</button>
+              <button type="button" class="btn-edit-mini" onclick="openEditEntryModal(${jsArg(item.store)}, ${jsArg(item.rawId)}, false)">✎ 編輯</button>
             </div>
           </div>
         </div>
@@ -3304,7 +3427,7 @@ export default {
         return `
           <div class="holding-card">
             <div class="holding-top">
-              <div onclick="openHoldingDetail('${mkt}', '${escJs(h.symbol)}')" style="cursor:pointer;">
+              <div onclick="openHoldingDetail(${jsArg(mkt)}, ${jsArg(h.symbol)})" style="cursor:pointer;">
                 <div class="holding-sym">${escHtml(h.symbol)} <span style="font-size:12px;font-weight:500;color:#64748b;">${escHtml(h.name)}</span></div>
                 <div class="holding-name">持有 ${sharesDisplay} 股 • 累計領息 ${fmtMoney(h.totalDividends, cur)}</div>
               </div>
@@ -3322,7 +3445,7 @@ export default {
               </div>
               <div>
                 <div class="metric-lbl">最新現價 ✎</div>
-                <div class="metric-val"><span class="price-editable" onclick="inlineEditPrice('${mkt}', '${escJs(h.symbol)}', ${h.currentPrice})">${priceDisplay}</span></div>
+                <div class="metric-val"><span class="price-editable" onclick="inlineEditPrice(${jsArg(mkt)}, ${jsArg(h.symbol)}, ${Number.isFinite(h.currentPrice) ? h.currentPrice : 0})">${priceDisplay}</span></div>
               </div>
               <div>
                 <div class="metric-lbl">持倉市值</div>
@@ -3330,7 +3453,7 @@ export default {
               </div>
               <div style="text-align:right;">
                 <div class="metric-lbl">交易紀錄</div>
-                <div class="metric-val"><button class="btn" style="padding:2px 7px;font-size:11px;" onclick="openHoldingDetail('${mkt}', '${escJs(h.symbol)}')">明細 (${h.trades.length})</button></div>
+                <div class="metric-val"><button class="btn" style="padding:2px 7px;font-size:11px;" onclick="openHoldingDetail(${jsArg(mkt)}, ${jsArg(h.symbol)})">明細 (${h.trades.length})</button></div>
               </div>
             </div>
           </div>
@@ -3440,7 +3563,7 @@ export default {
         return `
           <div class="holding-card">
             <div class="holding-top">
-              <div onclick="openHoldingDetail('${mkt}', '${escJs(h.symbol)}', true)" style="cursor:pointer;">
+              <div onclick="openHoldingDetail(${jsArg(mkt)}, ${jsArg(h.symbol)}, true)" style="cursor:pointer;">
                 <div class="holding-sym">
                   ${escHtml(h.symbol)}
                   <span style="font-size:12px;font-weight:500;color:#64748b;">${escHtml(h.name)}</span>
@@ -3470,7 +3593,7 @@ export default {
               </div>
               <div style="text-align:right;">
                 <div class="metric-lbl">歷史明細</div>
-                <div class="metric-val"><button type="button" class="btn" style="padding:2px 7px;font-size:11px;" onclick="openHoldingDetail('${mkt}', '${escJs(h.symbol)}', true)">明細 (${h.trades.length})</button></div>
+                <div class="metric-val"><button type="button" class="btn" style="padding:2px 7px;font-size:11px;" onclick="openHoldingDetail(${jsArg(mkt)}, ${jsArg(h.symbol)}, true)">明細 (${h.trades.length})</button></div>
               </div>
             </div>
           </div>
@@ -3496,7 +3619,7 @@ export default {
               <strong class="${getPnlClass(h.totalReturn, market)}">${fmtMoney(h.totalReturn, cur, true)}</strong>
               <span style="color:var(--text-muted);margin-left:6px;">（領息 ${fmtMoney(h.totalDividends, cur)}）</span>
             </div>
-            <button type="button" class="btn" style="padding:4px 9px;font-size:11px;" onclick="document.getElementById('detail-modal').classList.remove('open');openClosedPositionsModal('${market}')">← 返回已清倉</button>
+            <button type="button" class="btn" style="padding:4px 9px;font-size:11px;" onclick="document.getElementById('detail-modal').classList.remove('open');openClosedPositionsModal(${jsArg(market)})">← 返回已清倉</button>
           </div>`
         : "";
 
@@ -3505,7 +3628,7 @@ export default {
         const isLegacyDiv = tr.tradeType === "CASH_DIVIDEND" && !(Number(tr.shares) > 0 && Number(tr.price) > 0) && Number(tr.grossDividend) > 0;
         const metaText = isLegacyDiv
           ? `股息總額 ${fmtMoney(tr.grossDividend, cur)}｜手續費 ${fmtMoney(tr.fee, cur)}｜稅 ${fmtMoney(tr.tax, cur)}`
-          : `股數 ${tr.shares}｜單價 ${tr.price}｜手續費 ${fmtMoney(tr.fee, cur)}｜稅 ${fmtMoney(tr.tax, cur)}`;
+          : `股數 ${escHtml(tr.shares)}｜單價 ${escHtml(tr.price)}｜手續費 ${fmtMoney(tr.fee, cur)}｜稅 ${fmtMoney(tr.tax, cur)}`;
         return `
           <div class="tx-item">
             <div class="tx-main">
@@ -3513,8 +3636,8 @@ export default {
               <div class="tx-meta">${metaText}</div>
             </div>
             <div class="tx-actions">
-              <button type="button" class="btn-edit-mini" onclick="openEditEntryModal('stock_trades', '${escJs(tr.id)}', true)">✎ 編輯</button>
-              <button type="button" class="btn-del-mini" onclick="deleteRecord('stock_trades', '${escJs(tr.id)}', true)">刪除</button>
+              <button type="button" class="btn-edit-mini" onclick="openEditEntryModal('stock_trades', ${jsArg(tr.id)}, true)">✎ 編輯</button>
+              <button type="button" class="btn-del-mini" onclick="deleteRecord('stock_trades', ${jsArg(tr.id)}, true)">刪除</button>
             </div>
           </div>
         `;
@@ -3555,6 +3678,7 @@ export default {
         const sep = workerUrl.includes("?") ? "&" : "?";
         const reqUrl = `${workerUrl}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}&fx=1`;
         const resp = await fetch(reqUrl, { signal: controller.signal });
+        if (resp.status === 401) throw new Error("WORKER_401");
         if (!resp.ok) throw new Error("HTTP " + resp.status);
         const data = await resp.json();
         if (!data.ok) throw new Error("API 回傳異常");
@@ -3608,13 +3732,22 @@ export default {
         await syncTodayAutoSnapshot(false);
         markDirtyAndScheduleSync();
         refreshAllViews();
-        showToast(count > 0
+        const ignoredList = [
+          ...((data.ignored && Array.isArray(data.ignored.tw)) ? data.ignored.tw : []),
+          ...((data.ignored && Array.isArray(data.ignored.us)) ? data.ignored.us : [])
+        ];
+        const ignoredNote = ignoredList.length
+          ? `；另有 ${ignoredList.length} 檔超過 Worker 單次上限未更新（${ignoredList.slice(0, 5).join("、")}${ignoredList.length > 5 ? "…" : ""}）`
+          : "";
+        showToast((count > 0
           ? `同步成功！更新 ${count} 檔報價與匯率 (${state.settings.usdTwdRate})`
-          : `已同步最新匯率 (${state.settings.usdTwdRate})`);
+          : `已同步最新匯率 (${state.settings.usdTwdRate})`) + ignoredNote);
       } catch (err) {
         showToast(err && err.name === "AbortError"
           ? "同步逾時（超過 15 秒），請稍後再試"
-          : "同步失敗，請檢查 Worker 網址或網路連線");
+          : (err && err.message === "WORKER_401"
+            ? "Worker 存取金鑰錯誤：請確認網址後的 ?key= 與 worker.js 內 ACCESS_KEY 一致"
+            : "同步失敗，請檢查 Worker 網址或網路連線"));
       } finally {
         clearTimeout(timeoutId);
         startSyncCooldown(succeeded ? 15 : 5);
@@ -3643,7 +3776,7 @@ export default {
     function setTxFilter(filter, btn) {
       currentTxFilter = filter;
       txVisibleLimit = TX_PAGE_SIZE;
-      document.querySelectorAll(".filter-pills .pill").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll("[data-filter]").forEach(p => p.classList.remove("active"));
       btn.classList.add("active");
       renderTransactions();
     }
@@ -3698,8 +3831,8 @@ export default {
           <div class="tx-right">
             <div class="tx-amt" style="color:${item.amtColor}">${item.amtText}</div>
             <div class="tx-actions">
-              <button type="button" class="btn-edit-mini" onclick="openEditEntryModal('${escJs(item.store)}', '${escJs(item.rawId)}', false)">✎ 編輯</button>
-              <button type="button" class="btn-del-mini" onclick="deleteRecord('${escJs(item.store)}', '${escJs(item.rawId)}', false)">刪除</button>
+              <button type="button" class="btn-edit-mini" onclick="openEditEntryModal(${jsArg(item.store)}, ${jsArg(item.rawId)}, false)">✎ 編輯</button>
+              <button type="button" class="btn-del-mini" onclick="deleteRecord(${jsArg(item.store)}, ${jsArg(item.rawId)}, false)">刪除</button>
             </div>
           </div>
         </div>
@@ -3723,7 +3856,20 @@ export default {
     }
 
     async function deleteRecord(store, id, closeDetail) {
-      if (!confirm("確定要刪除這筆紀錄嗎？相關帳戶餘額與庫存將會自動重算。")) return;
+      let confirmMsg = "確定要刪除這筆紀錄嗎？相關帳戶餘額與庫存將會自動重算。";
+      if (store === "stock_trades") {
+        const tr = state.stockTrades.find(x => x.id === id);
+        if (tr && (tr.tradeType === "BUY" || tr.tradeType === "STOCK_DIVIDEND")) {
+          const mkt = tr.market || "TW";
+          const sym = String(tr.symbol || "").toUpperCase();
+          const before = findOversellIssue(tradesForSymbol(mkt, sym, null));
+          const after = findOversellIssue(tradesForSymbol(mkt, sym, id));
+          if (after && !before) {
+            confirmMsg = `⚠️ 刪除這筆後，${sym} 在 ${after.date} 賣出的 ${fmtShares(after.sell)} 股將超過當時持股 ${fmtShares(after.held)} 股，已實現損益與交割餘額會失真。\n\n確定仍要刪除嗎？`;
+          }
+        }
+      }
+      if (!confirm(confirmMsg)) return;
       const ts = nowIso();
       const targetList = store === "cash_transactions" ? state.allCashTransactions : state.allStockTrades;
       const existing = targetList.find(x => x.id === id);
@@ -3794,6 +3940,19 @@ export default {
       document.getElementById("stk-tax").value = "0";
       document.getElementById("stk-date").value = today;
       document.getElementById("stk-note").value = "";
+      const dtEl = document.getElementById("stk-daytrade");
+      if (dtEl) dtEl.checked = false;
+    }
+
+    function isDayTradeApplicable() {
+      return currentFormStockMarket === "TW" &&
+        document.getElementById("stk-trade-type").value === "SELL" &&
+        document.getElementById("stk-asset-type").value === "STOCK";
+    }
+
+    function updateDayTradeVisibility() {
+      const row = document.getElementById("stk-daytrade-row");
+      if (row) row.style.display = isDayTradeApplicable() ? "block" : "none";
     }
 
     function openEntryModal() {
@@ -3870,6 +4029,8 @@ export default {
         onStockFormChange(true);
 
         ensureSelectOption(document.getElementById("stk-asset-type"), tr.assetType, tr.assetType);
+        document.getElementById("stk-daytrade").checked = Boolean(tr.dayTrade);
+        updateDayTradeVisibility();
         document.getElementById("stk-symbol").value = (tr.symbol || "").toUpperCase();
         document.getElementById("stk-name").value = tr.name || "";
 
@@ -4111,7 +4272,7 @@ export default {
         assetSel.innerHTML = `
           <option value="STOCK">一般個股 (證交稅 0.3%)</option>
           <option value="EQUITY_ETF">股票型 ETF (證交稅 0.1%)</option>
-          <option value="BOND_ETF">債券型 ETF (證交稅 0%)</option>
+          <option value="BOND_ETF">債券型 ETF (證交稅 ${Number((numSetting(state.settings.twBondEtfTaxRate, 0) * 100).toFixed(3))}%)</option>
         `;
         document.getElementById("stk-sym-label").textContent = "台股代號";
         document.getElementById("stk-symbol").placeholder = "例如 0050 或 2330";
@@ -4151,6 +4312,7 @@ export default {
         document.getElementById("stk-tax-label").textContent = currentFormStockMarket === "US" ? "SEC賣出交易所費 (USD)" : "證券交易稅 (TWD)";
         if (priceInput.value === "0") priceInput.value = "";
       }
+      updateDayTradeVisibility();
       if (!skipRecalc) {
         recalcStockCosts();
       } else {
@@ -4159,6 +4321,7 @@ export default {
     }
 
     function recalcStockCosts() {
+      updateDayTradeVisibility();
       const mkt = currentFormStockMarket;
       const tType = document.getElementById("stk-trade-type").value;
       const assetType = document.getElementById("stk-asset-type").value;
@@ -4196,7 +4359,9 @@ export default {
           tax = 0;
         } else if (tType === "SELL") {
           fee = gross > 0 ? Math.max(minFee, Math.floor(gross * 0.001425 * disc)) : 0;
-          const taxRate = assetType === "BOND_ETF" ? 0 : (assetType === "EQUITY_ETF" ? 0.001 : 0.003);
+          const bondRate = numSetting(state.settings.twBondEtfTaxRate, 0);
+          const dayTrade = isDayTradeApplicable() && document.getElementById("stk-daytrade").checked;
+          const taxRate = assetType === "BOND_ETF" ? bondRate : (assetType === "EQUITY_ETF" ? 0.001 : (dayTrade ? 0.0015 : 0.003));
           tax = Math.floor(gross * taxRate);
         } else if (tType === "CASH_DIVIDEND") {
           fee = gross > 0 ? 10 : 0; // 預設跨行匯費 10 元
@@ -4269,6 +4434,32 @@ export default {
         date: document.getElementById("stk-date").value || todayStr(),
         note: document.getElementById("stk-note").value.trim()
       };
+      if (isDayTradeApplicable() && document.getElementById("stk-daytrade").checked) {
+        trade.dayTrade = true;
+      }
+
+      // 賣超驗證（v3.3.4）：新增／修改後，該標的任何一筆賣出都不可超過當時持股
+      const origTrade = isEdit ? state.stockTrades.find(x => x.id === tradeId) : null;
+      const checkSymbolAfterChange = (checkMkt, checkSym, candidateTrades) => {
+        const before = findOversellIssue(tradesForSymbol(checkMkt, checkSym, null));
+        const after = findOversellIssue(candidateTrades);
+        if (!after) return true;
+        const detail = `${checkSym} 在 ${after.date} 賣出 ${fmtShares(after.sell)} 股，超過當時持股 ${fmtShares(after.held)} 股`;
+        if (!before) {
+          showToast(`無法儲存：${detail}，請確認股數或日期`);
+          return false;
+        }
+        // 舊資料原本就有賣超：不阻擋，但提醒使用者
+        return confirm(`⚠️ ${detail}（此標的原本就存在賣超紀錄）。\n\n仍要儲存嗎？`);
+      };
+      if (!checkSymbolAfterChange(mkt, symbol, tradesForSymbol(mkt, symbol, tradeId).concat([trade]))) return;
+      if (origTrade) {
+        const oMkt = origTrade.market || "TW";
+        const oSym = String(origTrade.symbol || "").toUpperCase();
+        if (oMkt !== mkt || oSym !== symbol) {
+          if (!checkSymbolAfterChange(oMkt, oSym, tradesForSymbol(oMkt, oSym, tradeId))) return;
+        }
+      }
 
       const ts = nowIso();
       trade.updatedAt = ts;
@@ -4342,6 +4533,7 @@ export default {
         setInput("set-us-div-tax", Math.round(numSetting(state.settings.usDivTaxRate, 0.30) * 100));
         setInput("set-tw-discount", numSetting(state.settings.twFeeDiscount, 0.28));
         setInput("set-usd-twd", numSetting(state.settings.usdTwdRate, 32.45));
+        setInput("set-tw-bond-tax", Number((numSetting(state.settings.twBondEtfTaxRate, 0) * 100).toFixed(3)));
         setInput("set-worker-url", state.settings.workerUrl || "");
       } catch (e) {}
 
@@ -4395,7 +4587,7 @@ export default {
             <div class="acc-manage-info">
               <div class="acc-manage-title">
                 <span>${escHtml(acc.name)}</span>
-                <span class="badge ${cur === 'USD' ? 'badge-usd' : 'badge-twd'}">${cur}</span>
+                <span class="badge ${cur === 'USD' ? 'badge-usd' : 'badge-twd'}">${escHtml(cur)}</span>
                 <span class="badge badge-gray">${escHtml(typeLbl)}</span>
               </div>
               <div class="acc-manage-sub">
@@ -4404,8 +4596,8 @@ export default {
               </div>
             </div>
             <div class="acc-manage-actions">
-              <button type="button" class="btn" style="padding:5px 9px;font-size:11px;" onclick="openEditAccountModal('${escJs(acc.id)}')">✎ 編輯</button>
-              <button type="button" class="btn btn-danger" style="padding:5px 8px;font-size:11px;" onclick="deleteAccount('${escJs(acc.id)}')">刪除</button>
+              <button type="button" class="btn" style="padding:5px 9px;font-size:11px;" onclick="openEditAccountModal(${jsArg(acc.id)})">✎ 編輯</button>
+              <button type="button" class="btn btn-danger" style="padding:5px 8px;font-size:11px;" onclick="deleteAccount(${jsArg(acc.id)})">刪除</button>
             </div>
           </div>
         `;
@@ -4558,17 +4750,29 @@ export default {
       const divTaxPct = parseFloat(document.getElementById("set-us-div-tax").value);
       const twDisc = parseFloat(document.getElementById("set-tw-discount").value);
       const fx = parseFloat(document.getElementById("set-usd-twd").value);
+      const bondPct = parseFloat(document.getElementById("set-tw-bond-tax").value);
 
-      if (!isNaN(usPct) && usPct >= 0) state.settings.usFeeRate = usPct / 100;
-      if (!isNaN(usMin) && usMin >= 0) state.settings.usMinFee = usMin;
-      if (!isNaN(secPct) && secPct >= 0) state.settings.usSecFeeRate = secPct / 100;
-      if (!isNaN(divTaxPct) && divTaxPct >= 0 && divTaxPct <= 100) state.settings.usDivTaxRate = divTaxPct / 100;
-      if (!isNaN(twDisc) && twDisc >= 0) state.settings.twFeeDiscount = twDisc;
-      if (!isNaN(fx) && fx > 0) state.settings.usdTwdRate = fx;
+      // 只寫入「真的有變更」的欄位，避免以新時間戳覆蓋另一台裝置較新的設定（例如報價同步後的匯率）
+      const pending = [];
+      const queueIfChanged = (key, val) => {
+        const cur = Number(state.settings[key]);
+        if (!Number.isFinite(cur) || Math.abs(cur - val) > 1e-12) pending.push([key, val]);
+      };
+      if (!isNaN(usPct) && usPct >= 0) queueIfChanged("usFeeRate", usPct / 100);
+      if (!isNaN(usMin) && usMin >= 0) queueIfChanged("usMinFee", usMin);
+      if (!isNaN(secPct) && secPct >= 0) queueIfChanged("usSecFeeRate", secPct / 100);
+      if (!isNaN(divTaxPct) && divTaxPct >= 0 && divTaxPct <= 100) queueIfChanged("usDivTaxRate", divTaxPct / 100);
+      if (!isNaN(twDisc) && twDisc >= 0) queueIfChanged("twFeeDiscount", twDisc);
+      if (!isNaN(fx) && fx > 0) queueIfChanged("usdTwdRate", fx);
+      if (!isNaN(bondPct) && bondPct >= 0 && bondPct <= 100) queueIfChanged("twBondEtfTaxRate", bondPct / 100);
 
+      if (!pending.length) {
+        showToast("設定沒有變更");
+        return;
+      }
       const ts = nowIso();
-      for (const k of ["usFeeRate", "usMinFee", "usSecFeeRate", "usDivTaxRate", "twFeeDiscount", "usdTwdRate"]) {
-        await saveSetting(k, state.settings[k], ts);
+      for (const [k, v] of pending) {
+        await saveSetting(k, v, ts);
       }
       await syncTodayAutoSnapshot(false);
       markDirtyAndScheduleSync();
@@ -4674,64 +4878,112 @@ export default {
         const d = parsed.data || parsed;
         if (!Array.isArray(d.accounts) || d.accounts.length === 0) throw new Error("格式不符");
 
+        const syncOn = isSyncConfigured();
+        const okMsg = syncOn
+          ? "還原後將以備份內容「取代」目前帳目，並在下次同步時一併套用到雲端與其他裝置（備份中沒有的紀錄會被標記刪除）。\n\n確定要還原嗎？"
+          : "還原後將以備份內容「取代」目前所有帳目。\n\n確定要還原嗎？";
+        if (!confirm(okMsg)) return;
+
+        // 已啟用同步時先拉取雲端最新資料，確保「備份中沒有、但雲端有」的紀錄也能被正確標記刪除
+        if (syncOn && navigator.onLine !== false) {
+          await syncWithCloud({ silent: true, reason: "pre-restore" });
+        }
+
+        // v3.3.4：所有還原紀錄一律蓋上「現在」的時間戳，讓同步合併時以還原內容為準（而非被雲端較新版本蓋回）
         const impTs = nowIso();
-        // 先於記憶體中完成驗證與正規化，確認無誤才一次原子寫入 IndexedDB
-        const normAccounts = d.accounts.map((a, idx) => ({
+        const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+        const normCur = (c) => (c === "USD" ? "USD" : "TWD");
+
+        const normAccounts = d.accounts.filter(Boolean).map((a, idx) => ({
           ...a,
-          id: a.id || genId("acc_" + idx),
+          id: String(a.id || genId("acc_" + idx)),
           name: String(a.name || "未命名帳戶"),
-          type: a.type || "BANK",
-          currency: a.currency || "TWD",
-          initialBalance: Number(a.initialBalance) || 0,
-          updatedAt: a.updatedAt || impTs,
-          deletedAt: a.deletedAt || null
+          type: String(a.type || "BANK"),
+          currency: normCur(a.currency),
+          initialBalance: num(a.initialBalance),
+          updatedAt: impTs,
+          deletedAt: a.deletedAt ? impTs : null
         }));
-        const normCash = (Array.isArray(d.cashTransactions) ? d.cashTransactions : []).map((c, idx) => ({
-          ...c,
-          id: c.id || genId("tx_" + idx),
-          currency: c.currency || "TWD",
-          amount: Number(c.amount) || 0,
-          updatedAt: c.updatedAt || impTs,
-          deletedAt: c.deletedAt || null
-        }));
-        const normTrades = (Array.isArray(d.stockTrades) ? d.stockTrades : []).map((t, idx) => ({
-          ...t,
-          id: t.id || genId("tr_" + idx),
-          market: t.market || "TW",
-          symbol: String(t.symbol || "").toUpperCase(),
-          updatedAt: t.updatedAt || impTs,
-          deletedAt: t.deletedAt || null
-        })).filter(t => t.symbol);
+        const normCash = (Array.isArray(d.cashTransactions) ? d.cashTransactions : []).filter(Boolean).map((c, idx) => {
+          const out = {
+            ...c,
+            id: String(c.id || genId("tx_" + idx)),
+            currency: normCur(c.currency),
+            amount: num(c.amount),
+            updatedAt: impTs,
+            deletedAt: c.deletedAt ? impTs : null
+          };
+          if (c.toAmount !== undefined && c.toAmount !== null && c.toAmount !== "") out.toAmount = num(c.toAmount);
+          if (c.toCurrency !== undefined) out.toCurrency = normCur(c.toCurrency);
+          if (c.fxRate !== undefined) out.fxRate = num(c.fxRate);
+          return out;
+        });
+        const normTrades = (Array.isArray(d.stockTrades) ? d.stockTrades : []).filter(Boolean).map((t, idx) => {
+          const out = {
+            ...t,
+            id: String(t.id || genId("tr_" + idx)),
+            market: t.market === "US" ? "US" : "TW",
+            symbol: String(t.symbol || "").replace(/\s+/g, "").toUpperCase(),
+            shares: num(t.shares),
+            price: num(t.price),
+            fee: num(t.fee),
+            tax: num(t.tax),
+            updatedAt: impTs,
+            deletedAt: t.deletedAt ? impTs : null
+          };
+          if (t.grossDividend !== undefined) out.grossDividend = num(t.grossDividend);
+          return out;
+        }).filter(t => t.symbol);
         const rawQuotes = Array.isArray(d.stockQuotes) ? d.stockQuotes : Object.values(d.stockQuotes || {});
         const normQuotes = rawQuotes.filter(q => q && (q.symbol || q.key)).map(q => {
-          const mkt = q.market || "TW";
+          const mkt = q.market === "US" ? "US" : "TW";
           const sym = String(q.symbol || "").toUpperCase();
-          const key = q.key || `${mkt}_${sym}`;
-          return { ...q, market: mkt, symbol: sym || key.split("_").slice(1).join("_"), key, updatedAtIso: q.updatedAtIso || impTs };
-        });
+          const key = String(q.key || `${mkt}_${sym}`);
+          return {
+            ...q,
+            market: mkt,
+            symbol: sym || key.split("_").slice(1).join("_"),
+            key,
+            currentPrice: num(q.currentPrice),
+            prevClose: num(q.prevClose),
+            updatedAtIso: q.updatedAtIso || impTs
+          };
+        }).filter(q => q.currentPrice > 0);
         const normSnapshots = (Array.isArray(d.assetSnapshots) ? d.assetSnapshots : [])
           .filter(s => s && typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date))
           .map(s => ({
             ...s,
             usdTwdRate: Number(s.usdTwdRate) || 32.45,
-            twCash: Number(s.twCash) || 0,
-            usCashUsd: Number(s.usCashUsd) || 0,
-            twStockCost: Number(s.twStockCost) || 0,
-            twStockValue: Number(s.twStockValue) || 0,
-            twUnrealizedPnl: Number(s.twUnrealizedPnl ?? ((Number(s.twStockValue) || 0) - (Number(s.twStockCost) || 0))) || 0,
-            twRealizedPnl: Number(s.twRealizedPnl) || 0,
-            twDividends: Number(s.twDividends) || 0,
-            usStockCostUsd: Number(s.usStockCostUsd) || 0,
-            usStockValueUsd: Number(s.usStockValueUsd) || 0,
-            usUnrealizedPnlUsd: Number(s.usUnrealizedPnlUsd ?? ((Number(s.usStockValueUsd) || 0) - (Number(s.usStockCostUsd) || 0))) || 0,
-            usRealizedPnlUsd: Number(s.usRealizedPnlUsd) || 0,
-            usDividendsUsd: Number(s.usDividendsUsd) || 0,
-            netWorthTwd: Number(s.netWorthTwd) || 0,
+            twCash: num(s.twCash),
+            usCashUsd: num(s.usCashUsd),
+            twStockCost: num(s.twStockCost),
+            twStockValue: num(s.twStockValue),
+            twUnrealizedPnl: num(s.twUnrealizedPnl ?? (num(s.twStockValue) - num(s.twStockCost))),
+            twRealizedPnl: num(s.twRealizedPnl),
+            twDividends: num(s.twDividends),
+            usStockCostUsd: num(s.usStockCostUsd),
+            usStockValueUsd: num(s.usStockValueUsd),
+            usUnrealizedPnlUsd: num(s.usUnrealizedPnlUsd ?? (num(s.usStockValueUsd) - num(s.usStockCostUsd))),
+            usRealizedPnlUsd: num(s.usRealizedPnlUsd),
+            usDividendsUsd: num(s.usDividendsUsd),
+            netWorthTwd: num(s.netWorthTwd),
             source: s.source === "MANUAL" ? "MANUAL" : "AUTO",
             note: String(s.note || ""),
-            updatedAt: s.updatedAt || impTs,
-            deletedAt: s.deletedAt || null
+            updatedAt: impTs,
+            deletedAt: s.deletedAt ? impTs : null
           }));
+
+        // 本機現有、但備份中沒有的紀錄 → 產生刪除墓碑，讓「還原」能透過同步傳到其他裝置
+        const makeTombs = (oldList, newList, keyField) => {
+          const keep = new Set(newList.map(x => String(x[keyField])));
+          return (oldList || [])
+            .filter(x => x && x[keyField] && !keep.has(String(x[keyField])))
+            .map(x => (x.deletedAt ? x : { ...x, deletedAt: impTs, updatedAt: impTs }));
+        };
+        const tombAccounts = makeTombs(state.allAccounts, normAccounts, "id");
+        const tombCash = makeTombs(state.allCashTransactions, normCash, "id");
+        const tombTrades = makeTombs(state.allStockTrades, normTrades, "id");
+        const tombSnaps = makeTombs(state.allAssetSnapshots, normSnapshots, "date");
 
         await new Promise((resolve, reject) => {
           const tx = db.transaction(["accounts", "cash_transactions", "stock_trades", "stock_quotes", "asset_snapshots", "settings"], "readwrite");
@@ -4748,21 +5000,26 @@ export default {
           sQuote.clear();
           sSnap.clear();
 
-          normAccounts.forEach(a => sAcc.put(a));
-          normCash.forEach(c => sCash.put(c));
-          normTrades.forEach(t => sTrade.put(t));
+          tombAccounts.concat(normAccounts).forEach(a => sAcc.put(a));
+          tombCash.concat(normCash).forEach(c => sCash.put(c));
+          tombTrades.concat(normTrades).forEach(t => sTrade.put(t));
           normQuotes.forEach(q => sQuote.put(q));
-          normSnapshots.forEach(s => sSnap.put(s));
+          tombSnaps.concat(normSnapshots).forEach(s => sSnap.put(s));
 
           if (d.settings && typeof d.settings === "object") {
-            const numericSettingKeys = new Set(["twFeeDiscount", "twMinFeeBoard", "twMinFeeOdd", "usFeeRate", "usMinFee", "usSecFeeRate", "usDivTaxRate", "usdTwdRate"]);
-            sSet.clear();
+            const numericSettingKeys = new Set(["twFeeDiscount", "twMinFeeBoard", "twMinFeeOdd", "usFeeRate", "usMinFee", "usSecFeeRate", "usDivTaxRate", "usdTwdRate", "twBondEtfTaxRate"]);
+            const importable = new Set([...SYNCED_SETTING_KEYS, ...LOCAL_ONLY_SETTING_KEYS]);
+            // 不清空設定表：備份中沒有的設定維持本機現值，避免記憶體與資料庫不一致
             Object.entries(d.settings).forEach(([k, v]) => {
-              if (!SYNCED_SETTING_KEYS.includes(k)) return;
+              if (!importable.has(k)) return;
               if (numericSettingKeys.has(k)) {
                 const n = Number(v);
                 if (!Number.isFinite(n) || (k === "usdTwdRate" && n <= 0) || n < 0) return;
                 sSet.put({ key: k, value: n, updatedAt: impTs });
+              } else if (k === "workerUrl") {
+                const url = String(v || "").trim();
+                if (url && !/^https?:\/\//i.test(url)) return;
+                sSet.put({ key: k, value: url, updatedAt: impTs });
               } else {
                 sSet.put({ key: k, value: v, updatedAt: impTs });
               }
@@ -4807,6 +5064,38 @@ export default {
 
     async function resetDemoData() {
       if (!confirm("確定要清除目前所有帳目並重置為預設範例資料嗎？（建議先匯出 JSON 備份）")) return;
+
+      if (isSyncConfigured()) {
+        // v3.3.4：已啟用同步時改用「刪除墓碑＋新時間戳」重置，否則下次同步會把雲端舊帳全部合併回來
+        if (!confirm("⚠️ 目前已啟用雲端同步：重置後，雲端與其他裝置的帳目也會在同步後一併清除並換成範例資料。\n\n若只想清除這台裝置，請先按「清除本機同步設定」再重置。\n\n確定繼續？")) return;
+        if (navigator.onLine !== false) {
+          await syncWithCloud({ silent: true, reason: "pre-reset" });
+        }
+        const ts = nowIso();
+        const tombAll = (list) => (list || []).filter(Boolean).map(x => (x.deletedAt ? x : { ...x, deletedAt: ts, updatedAt: ts }));
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(["accounts", "cash_transactions", "stock_trades", "stock_quotes", "asset_snapshots"], "readwrite");
+          tombAll(state.allAccounts).forEach(x => tx.objectStore("accounts").put(x));
+          tombAll(state.allCashTransactions).forEach(x => tx.objectStore("cash_transactions").put(x));
+          tombAll(state.allStockTrades).forEach(x => tx.objectStore("stock_trades").put(x));
+          tombAll(state.allAssetSnapshots).forEach(x => tx.objectStore("asset_snapshots").put(x));
+          tx.objectStore("stock_quotes").clear();
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error || new Error("交易中止"));
+        });
+        // 範例資料使用比墓碑更新的時間戳（同 id 直接覆蓋墓碑），同步時才會勝出
+        await seedInitialData(new Date(Date.parse(ts) + 1).toISOString());
+        await saveSetting("quoteStatus", "OFFLINE", ts);
+        await saveSetting("quoteUpdatedAt", "", ts);
+        await loadAllState();
+        await syncTodayAutoSnapshot(false);
+        markDirtyAndScheduleSync();
+        refreshAllViews();
+        showToast("已重置為範例資料（將同步到雲端與其他裝置）");
+        return;
+      }
+
       await idbClear("accounts");
       await idbClear("cash_transactions");
       await idbClear("stock_trades");
@@ -5258,7 +5547,7 @@ export default {
           dotsSvg += `<circle cx="${cx.toFixed(1)}" cy="${cyCost.toFixed(1)}" r="${isSel ? 4.5 : 3}" fill="#ffffff" stroke="#64748b" stroke-width="1.8" />`;
         }
         dotsSvg += `
-          <g style="cursor:pointer;" onclick="selectTrendPoint('${escJs(p.snap.date)}')">
+          <g style="cursor:pointer;" onclick="selectTrendPoint(${jsArg(p.snap.date)})">
             <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="15" fill="transparent" />
             <circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${isSel ? 6 : 3.8}" fill="${isSel ? lineColor : '#ffffff'}" stroke="${lineColor}" stroke-width="2.2" />
           </g>
@@ -5529,7 +5818,7 @@ export default {
         const usUn = Number(s.usUnrealizedPnlUsd) || 0;
         return `
           <div class="snap-item">
-            <div class="snap-main" onclick="selectTrendPoint('${escJs(s.date)}')" style="cursor:pointer;">
+            <div class="snap-main" onclick="selectTrendPoint(${jsArg(s.date)})" style="cursor:pointer;">
               <div class="snap-title">
                 <span>${escHtml(s.date)}</span>
                 ${badge}
@@ -5543,8 +5832,8 @@ export default {
               </div>
             </div>
             <div class="tx-actions" style="flex-direction:column;align-items:flex-end;gap:2px;">
-              <button type="button" class="btn-edit-mini" onclick="openSnapshotModal('${escJs(s.date)}')">✎ 編輯</button>
-              <button type="button" class="btn-del-mini" onclick="deleteSnapshot('${escJs(s.date)}')">刪除</button>
+              <button type="button" class="btn-edit-mini" onclick="openSnapshotModal(${jsArg(s.date)})">✎ 編輯</button>
+              <button type="button" class="btn-del-mini" onclick="deleteSnapshot(${jsArg(s.date)})">刪除</button>
             </div>
           </div>
         `;
@@ -5870,11 +6159,37 @@ export default {
       return new Uint8Array(await new Response(stream).arrayBuffer());
     }
 
+    // v3.3.4：PBKDF2 迭代次數由 250,000 提升至 600,000（OWASP 2023 建議值）；
+    // 舊版 250,000 的雲端檔仍可正常解密，下次上傳時自動升級
+    const PBKDF2_ITERATIONS = 600000;
+    const PBKDF2_MIN_ITERATIONS = 100000;
+    const PBKDF2_MAX_ITERATIONS = 5000000;
+    let cachedSyncKey = null; // { passphrase, saltB64, iterations, key }：避免每次同步重複推導金鑰
+
+    async function getSyncKey(passphrase, saltBytes, iterations) {
+      const saltB64 = uint8ToBase64(saltBytes);
+      if (cachedSyncKey && cachedSyncKey.passphrase === passphrase &&
+          cachedSyncKey.saltB64 === saltB64 && cachedSyncKey.iterations === iterations) {
+        return cachedSyncKey.key;
+      }
+      const key = await deriveAesKey(passphrase, saltBytes, iterations);
+      cachedSyncKey = { passphrase, saltB64, iterations, key };
+      return key;
+    }
+
     async function encryptSyncPayload(payloadObj, passphrase) {
-      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iterations = PBKDF2_ITERATIONS;
+      let salt;
+      let key;
+      if (cachedSyncKey && cachedSyncKey.passphrase === passphrase && cachedSyncKey.iterations === iterations) {
+        // 同一密碼沿用已推導的金鑰與 salt；每次加密仍使用全新隨機 IV（AES-GCM 安全要求）
+        salt = base64ToUint8(cachedSyncKey.saltB64);
+        key = cachedSyncKey.key;
+      } else {
+        salt = crypto.getRandomValues(new Uint8Array(16));
+        key = await getSyncKey(passphrase, salt, iterations);
+      }
       const iv = crypto.getRandomValues(new Uint8Array(12));
-      const iterations = 250000;
-      const key = await deriveAesKey(passphrase, salt, iterations);
       const rawBytes = new TextEncoder().encode(JSON.stringify(payloadObj));
 
       let plainBytes = rawBytes;
@@ -5913,8 +6228,11 @@ export default {
       const salt = base64ToUint8(envelope.salt);
       const iv = base64ToUint8(envelope.iv);
       const cipherBytes = base64ToUint8(envelope.ciphertext);
-      const iterations = Number(envelope.iterations) || 250000;
-      const key = await deriveAesKey(passphrase, salt, iterations);
+      const iterations = envelope.iterations === undefined ? 250000 : Number(envelope.iterations);
+      if (!Number.isInteger(iterations) || iterations < PBKDF2_MIN_ITERATIONS || iterations > PBKDF2_MAX_ITERATIONS) {
+        throw new Error("FORMAT_INVALID");
+      }
+      const key = await getSyncKey(passphrase, salt, iterations);
 
       let plainBuf;
       try {
@@ -6074,8 +6392,32 @@ export default {
       return merged;
     }
 
-    function mergeFullPayloads(localPayload, remotePayload, adoptRemoteDirectly = false) {
+    // 長期離線裝置防護（v3.3.4）：本機紀錄若「雲端沒有」且「最後修改早於上次完整同步基準」，
+    // 代表它早已上傳過、之後在其他裝置被刪除且墓碑已過期清除 → 不可再合併回雲端（避免資料復活）
+    function dropRemotelyPurgedRecords(localArr, remoteArr, keyField, purgeBeforeIso, stats) {
+      const remoteKeys = new Set((remoteArr || []).filter(Boolean).map(r => String(r[keyField])));
+      return (localArr || []).filter(r => {
+        if (!r || !r[keyField] || remoteKeys.has(String(r[keyField]))) return true;
+        if (r.deletedAt) return true;
+        if (String(r.updatedAt || "") <= purgeBeforeIso) {
+          if (stats) stats.purged++;
+          return false;
+        }
+        return true;
+      });
+    }
+
+    function mergeFullPayloads(localPayload, remotePayload, adoptRemoteDirectly = false, purgeBeforeIso = "", stats = null) {
       const pruneDate = new Date(Date.now() - TOMBSTONE_RETENTION_DAYS * 86400 * 1000).toISOString();
+      if (!adoptRemoteDirectly && purgeBeforeIso) {
+        localPayload = {
+          ...localPayload,
+          accounts: dropRemotelyPurgedRecords(localPayload.accounts, remotePayload.accounts, "id", purgeBeforeIso, stats),
+          cashTransactions: dropRemotelyPurgedRecords(localPayload.cashTransactions, remotePayload.cashTransactions, "id", purgeBeforeIso, stats),
+          stockTrades: dropRemotelyPurgedRecords(localPayload.stockTrades, remotePayload.stockTrades, "id", purgeBeforeIso, stats),
+          assetSnapshots: dropRemotelyPurgedRecords(localPayload.assetSnapshots, remotePayload.assetSnapshots, "date", purgeBeforeIso, stats)
+        };
+      }
       if (adoptRemoteDirectly) {
         return {
           schemaVersion: 3,
@@ -6277,6 +6619,8 @@ export default {
           signal: controller.signal
         });
         if (resp.status === 409) throw new Error("CONFLICT_409");
+        // 未帶 sha 卻收到 422：通常是另一台裝置剛好先建立了同步檔 → 視為衝突，重新拉取合併
+        if (resp.status === 422 && !sha) throw new Error("CONFLICT_409");
         if (resp.status === 401) throw new Error("AUTH_401");
         if (resp.status === 403) throw new Error("PERM_403");
         if (resp.status === 404) throw new Error("REPO_404");
@@ -6297,6 +6641,8 @@ export default {
       if (msg === "WRONG_PASSPHRASE") return "解密失敗：端對端加密密碼不正確，已中止同步（本機資料未受影響）";
       if (msg === "GZIP_UNSUPPORTED") return "目前瀏覽器版本過舊不支援 Gzip 解壓縮，請更新 iOS／iPadOS";
       if (msg === "FORMAT_INVALID") return "雲端檔案格式不符，請確認同步檔案路徑正確";
+      if (msg === "CONFLICT_RETRY_EXCEEDED") return "多台裝置同時寫入，重試多次仍衝突，請稍後再按「立即同步」";
+      if (msg === "HTTP_422") return "GitHub 拒絕寫入（請確認分支名稱存在、檔案路徑正確）";
       return `同步失敗（${msg || "網路連線異常"}），變更已暫存本機`;
     }
 
@@ -6398,7 +6744,10 @@ export default {
         if (!silent) showToast("目前離線，變更已暫存於本機");
         return false;
       }
-      if (isSyncingNow) return false;
+      if (isSyncingNow) {
+        if (!silent) showToast("正在同步中，請稍候…");
+        return false;
+      }
 
       clearTimeout(autoPushTimer);
       isSyncingNow = true;
@@ -6430,6 +6779,7 @@ export default {
 
           // 快速通道 B：雲端未更動，僅本機有新修改 → 直接壓縮加密上傳，免除無謂解密與重寫本機庫（若發生 409 衝突會自動退回完整合併重試）
           if (remoteUnchanged && syncMeta.dirty && !isLocalUntouchedDemo()) {
+            const fastBaselineIso = nowIso();
             const localPayload = buildSyncPayloadObject();
             const encryptedEnv = await encryptSyncPayload(localPayload, syncMeta.passphrase);
             let newSha = "";
@@ -6446,6 +6796,7 @@ export default {
             await saveSyncMetaKey("remoteSha", newSha || "");
             await saveSyncMetaKey("remoteEtag", "");
             await saveSyncMetaKey("lastSyncedAt", nowIso());
+            await saveSyncMetaKey("syncBaselineAt", fastBaselineIso);
             await saveSyncMetaKey("dirty", mutatedDuringSync);
             needFollowUpSync = mutatedDuringSync;
             lastResumePullMs = Date.now();
@@ -6468,12 +6819,19 @@ export default {
           }
 
           const seqBeforeMerge = localMutationSeq;
+          const baselineIso = nowIso();
           const localPayload = buildSyncPayloadObject();
           let finalPayload = localPayload;
+          let purgedCount = 0;
 
           if (remote.exists && !forcePush && remotePayload) {
             const adoptRemote = isLocalUntouchedDemo();
-            const merged = mergeFullPayloads(localPayload, remotePayload, adoptRemote);
+            const baselineMs = Date.parse(syncMeta.syncBaselineAt || "");
+            const isStaleDevice = !adoptRemote && Number.isFinite(baselineMs) &&
+              (Date.now() - baselineMs) > TOMBSTONE_RETENTION_DAYS * 86400 * 1000;
+            const mergeStats = { purged: 0 };
+            const merged = mergeFullPayloads(localPayload, remotePayload, adoptRemote, isStaleDevice ? syncMeta.syncBaselineAt : "", mergeStats);
+            purgedCount = mergeStats.purged;
             await persistMergedPayloadToIDB(merged);
             await loadAllState();
             // 合併完所有帳戶、交易與股價後，才依最新帳務重算今日自動快照（避免舊機覆蓋新機今日快照）
@@ -6504,13 +6862,17 @@ export default {
           await saveSyncMetaKey("remoteSha", newSha || "");
           await saveSyncMetaKey("remoteEtag", nextEtag);
           await saveSyncMetaKey("lastSyncedAt", nowIso());
+          await saveSyncMetaKey("syncBaselineAt", baselineIso);
+          if (purgedCount > 0) {
+            showToast(`此裝置超過 ${TOMBSTONE_RETENTION_DAYS} 天未同步，已移除 ${purgedCount} 筆已在其他裝置刪除的舊紀錄`);
+          }
           await saveSyncMetaKey("dirty", mutatedDuringSync);
           needFollowUpSync = mutatedDuringSync;
           lastResumePullMs = Date.now();
           lastSyncError = "";
           refreshAllViews();
 
-          if (!silent) {
+          if (!silent && purgedCount === 0) {
             showToast(needPush
               ? (forcePush ? "已以本機資料強制覆蓋雲端！" : "雲端壓縮加密同步完成！")
               : "已是最新資料，無需重新上傳！");
@@ -6642,6 +7004,7 @@ export default {
       if (targetChanged) {
         await saveSyncMetaKey("remoteSha", "");
         await saveSyncMetaKey("remoteEtag", "");
+        await saveSyncMetaKey("syncBaselineAt", "");
       }
       lastSyncError = "";
       updateSyncStatusUI();
@@ -6680,7 +7043,7 @@ export default {
     async function clearLocalSyncConfig() {
       if (!confirm("確定要清除本機的 GitHub 同步憑證與密碼嗎？（不會刪除本機任何記帳與投資紀錄）")) return;
       clearTimeout(autoPushTimer);
-      for (const k of ["owner", "repo", "token", "passphrase", "remoteSha", "remoteEtag", "lastSyncedAt"]) {
+      for (const k of ["owner", "repo", "token", "passphrase", "remoteSha", "remoteEtag", "lastSyncedAt", "syncBaselineAt"]) {
         await saveSyncMetaKey(k, "");
       }
       await saveSyncMetaKey("dirty", false);
@@ -6775,8 +7138,9 @@ export default {
         await saveSyncMetaKey("autoSync", true);
         await saveSyncMetaKey("remoteSha", "");
         await saveSyncMetaKey("remoteEtag", "");
+        await saveSyncMetaKey("syncBaselineAt", "");
 
-        if (parsed.workerUrl && !state.settings.workerUrl) {
+        if (parsed.workerUrl && !state.settings.workerUrl && /^https?:\/\//i.test(String(parsed.workerUrl).trim())) {
           await saveSetting("workerUrl", String(parsed.workerUrl).trim());
         }
 
