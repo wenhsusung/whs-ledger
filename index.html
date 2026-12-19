@@ -826,8 +826,8 @@
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button id="btn-sync-quotes" class="btn btn-primary" onclick="syncLiveQuotes()">🔄 同步台美股與匯率</button>
+          <button id="btn-closed-positions" class="btn" onclick="openClosedPositionsModal()">📦 台股已清倉 (0)</button>
           <button id="btn-pnl-color-toggle" class="btn" onclick="cyclePnlColorMode()" title="點擊切換台美股漲跌配色慣例">🎨 配色：台紅美綠</button>
-          <button class="btn" onclick="simulateMarketQuotes()">⚡ 模擬行情</button>
           <button class="btn" onclick="openBatchPasteModal()">📋 批次貼價</button>
         </div>
       </div>
@@ -957,7 +957,7 @@
           <div>
             <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
             <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-              目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.0.0</strong>（支援台股＋台北富邦美股複委託）
+              目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.1.0</strong>（支援台股＋台北富邦美股複委託）
             </div>
           </div>
           <button class="btn btn-dark" onclick="forceReloadApp()">🔄 重新載入頁面（套用最新更新）</button>
@@ -1178,7 +1178,7 @@
       </div>
 
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.0.0</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.1.0</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -1392,6 +1392,36 @@
     </div>
   </div>
 
+  <!-- 已清倉結算個股歷史紀錄 Modal（台股／美股分開檢視） -->
+  <div id="closed-positions-modal" class="modal-backdrop" onclick="if(event.target===this) closeClosedPositionsModal()">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2>📦 已清倉結算歷史紀錄</h2>
+        <button class="close-btn" onclick="closeClosedPositionsModal()">✕</button>
+      </div>
+      <div class="seg-control" style="margin-bottom:10px;">
+        <button type="button" id="closed-tab-tw" class="seg-btn active" onclick="setClosedModalMarket('TW')">🇹🇼 台股已清倉 (0)</button>
+        <button type="button" id="closed-tab-us" class="seg-btn" onclick="setClosedModalMarket('US')">🇺🇸 美股已清倉 (0)</button>
+      </div>
+      <div class="stat-row" style="margin-bottom:10px;">
+        <div class="stat-box">
+          <div class="lbl">累計已實現損益</div>
+          <div id="closed-sum-realized" class="val">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="lbl">累計實領股息</div>
+          <div id="closed-sum-div" class="val" style="color:#2563eb;">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="lbl">含息總結算損益</div>
+          <div id="closed-sum-total" class="val">0</div>
+        </div>
+      </div>
+      <div id="closed-modal-sub" style="font-size:11px;color:var(--text-muted);margin-bottom:10px;"></div>
+      <div id="closed-positions-list"></div>
+    </div>
+  </div>
+
   <!-- 單一標的歷史明細 Modal -->
   <div id="detail-modal" class="modal-backdrop" onclick="if(event.target===this) document.getElementById('detail-modal').classList.remove('open')">
     <div class="modal-sheet">
@@ -1564,7 +1594,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.0.0";
+    const APP_VERSION = "v3.1.0";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -2312,6 +2342,7 @@ export default {
     let lastResumePullMs = 0;
 
     let currentPortfolioMarket = "TW";
+    let currentClosedMarket = "TW";
     let currentTxFilter = "ALL";
     let currentEntryTab = "EXPENSE";
     let currentFormStockMarket = "TW";
@@ -2651,13 +2682,21 @@ export default {
             assetType: tr.assetType || (market === "US" ? "US_STOCK" : "STOCK"),
             shares: 0,
             totalCost: 0,
+            totalBoughtCost: 0,
+            totalSoldProceeds: 0,
             realizedPnl: 0,
             totalDividends: 0,
+            firstTradeDate: tr.date || "",
+            lastTradeDate: tr.date || "",
             trades: []
           };
         }
         const h = map[sym];
         if (tr.name) h.name = tr.name;
+        if (tr.date) {
+          if (!h.firstTradeDate || tr.date < h.firstTradeDate) h.firstTradeDate = tr.date;
+          if (!h.lastTradeDate || tr.date > h.lastTradeDate) h.lastTradeDate = tr.date;
+        }
         h.trades.push(tr);
 
         const shares = Number(tr.shares) || 0;
@@ -2666,12 +2705,15 @@ export default {
         const tax = Number(tr.tax) || 0;
 
         if (tr.tradeType === "BUY") {
+          const buyOutlay = shares * price + fee + tax;
           h.shares += shares;
-          h.totalCost += (shares * price + fee + tax);
+          h.totalCost += buyOutlay;
+          h.totalBoughtCost += buyOutlay;
         } else if (tr.tradeType === "SELL") {
           const avgCost = h.shares > 0 ? h.totalCost / h.shares : 0;
           const soldShares = Math.min(shares, h.shares);
           const proceeds = shares * price - fee - tax;
+          h.totalSoldProceeds += proceeds;
           h.realizedPnl += (proceeds - soldShares * avgCost);
           h.shares = Math.max(0, h.shares - shares);
           if (h.shares <= 1e-8) {
@@ -2700,6 +2742,8 @@ export default {
         const unrealizedPnl = marketValue - h.totalCost;
         const unrealizedPct = h.totalCost > 0 ? (unrealizedPnl / h.totalCost) * 100 : 0;
         const totalReturn = unrealizedPnl + h.realizedPnl + h.totalDividends;
+        const isClosed = h.shares <= 0.00001;
+        const closedReturnPct = h.totalBoughtCost > 0 ? ((h.realizedPnl + h.totalDividends) / h.totalBoughtCost) * 100 : 0;
         holdings.push({
           ...h,
           avgCost,
@@ -2707,7 +2751,9 @@ export default {
           marketValue,
           unrealizedPnl,
           unrealizedPct,
-          totalReturn
+          totalReturn,
+          isClosed,
+          closedReturnPct
         });
       }
       return includeClosed ? holdings : holdings.filter(h => h.shares > 0.00001);
@@ -3007,8 +3053,16 @@ export default {
       const cur = mkt === "US" ? "USD" : "TWD";
       const fx = Number(state.settings.usdTwdRate) || 32.45;
       const holdings = computeHoldings(mkt);
+      const closedList = computeClosedPositions(mkt);
       const colorMode = state.settings.pnlColorMode || "AUTO";
       const isGreenUp = colorMode === "US_ALL" || (colorMode === "AUTO" && mkt === "US");
+
+      const closedBtn = document.getElementById("btn-closed-positions");
+      if (closedBtn) {
+        closedBtn.textContent = mkt === "US"
+          ? `📦 美股已清倉 (${closedList.length})`
+          : `📦 台股已清倉 (${closedList.length})`;
+      }
 
       const colorBtn = document.getElementById("btn-pnl-color-toggle");
       if (colorBtn) colorBtn.textContent = `🎨 配色：${getPnlModeLabel(colorMode)}`;
@@ -3051,7 +3105,10 @@ export default {
 
       const listEl = document.getElementById("portfolio-holdings-list");
       if (!holdings.length) {
-        listEl.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);font-size:13px;">目前尚無${mkt === "US" ? "美股複委託" : "台股"}庫存，點擊右上角「＋ 記一筆」新增交易！</div>`;
+        const closedHint = closedList.length > 0
+          ? `<div style="margin-top:10px;"><button type="button" class="btn" onclick="openClosedPositionsModal('${mkt}')">📦 查看 ${closedList.length} 檔已清倉${mkt === "US" ? "美股" : "台股"}紀錄</button></div>`
+          : "";
+        listEl.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);font-size:13px;">目前尚無持有中的${mkt === "US" ? "美股複委託" : "台股"}庫存，點擊右上角「＋ 記一筆」新增交易！${closedHint}</div>`;
         return;
       }
 
@@ -3116,12 +3173,150 @@ export default {
       showToast(`已更新 ${symbol} 現價為 ${val}`);
     }
 
-    function openHoldingDetail(market, symbol) {
-      const holdings = computeHoldings(market);
+    function computeClosedPositions(market) {
+      return computeHoldings(market, true)
+        .filter(h => h.shares <= 0.00001 && h.trades.length > 0)
+        .sort((a, b) => (b.lastTradeDate || "").localeCompare(a.lastTradeDate || "") || a.symbol.localeCompare(b.symbol));
+    }
+
+    function openClosedPositionsModal(market) {
+      currentClosedMarket = (market === "TW" || market === "US") ? market : currentPortfolioMarket;
+      renderClosedPositionsModal();
+      document.getElementById("closed-positions-modal").classList.add("open");
+    }
+
+    function closeClosedPositionsModal() {
+      document.getElementById("closed-positions-modal").classList.remove("open");
+    }
+
+    function setClosedModalMarket(mkt) {
+      currentClosedMarket = mkt;
+      renderClosedPositionsModal();
+    }
+
+    function renderClosedPositionsModal() {
+      const mkt = currentClosedMarket;
+      const cur = mkt === "US" ? "USD" : "TWD";
+      const fx = Number(state.settings.usdTwdRate) || 32.45;
+      const twClosed = computeClosedPositions("TW");
+      const usClosed = computeClosedPositions("US");
+      const list = mkt === "US" ? usClosed : twClosed;
+
+      const twTab = document.getElementById("closed-tab-tw");
+      const usTab = document.getElementById("closed-tab-us");
+      if (twTab) {
+        twTab.textContent = `🇹🇼 台股已清倉 (${twClosed.length})`;
+        twTab.classList.toggle("active", mkt === "TW");
+      }
+      if (usTab) {
+        usTab.textContent = `🇺🇸 美股已清倉 (${usClosed.length})`;
+        usTab.classList.toggle("active", mkt === "US");
+      }
+
+      const sumRealized = list.reduce((s, h) => s + (Number(h.realizedPnl) || 0), 0);
+      const sumDiv = list.reduce((s, h) => s + (Number(h.totalDividends) || 0), 0);
+      const sumTotal = sumRealized + sumDiv;
+
+      const rEl = document.getElementById("closed-sum-realized");
+      if (rEl) {
+        rEl.textContent = fmtMoney(sumRealized, cur, true);
+        rEl.className = "val " + getPnlClass(sumRealized, mkt);
+      }
+      const dEl = document.getElementById("closed-sum-div");
+      if (dEl) {
+        dEl.textContent = fmtMoney(sumDiv, cur, sumDiv > 0);
+      }
+      const tEl = document.getElementById("closed-sum-total");
+      if (tEl) {
+        tEl.textContent = fmtMoney(sumTotal, cur, true);
+        tEl.className = "val " + getPnlClass(sumTotal, mkt);
+      }
+
+      const subEl = document.getElementById("closed-modal-sub");
+      if (subEl) {
+        subEl.textContent = mkt === "US"
+          ? `共 ${list.length} 檔已清倉複委託美股（含息總結算折合台幣約 ${fmtMoney(sumTotal * fx, "TWD", true)}）`
+          : `共 ${list.length} 檔已清倉台股（依最後結算日期由新到舊排序）`;
+      }
+
+      const listEl = document.getElementById("closed-positions-list");
+      if (!listEl) return;
+      if (!list.length) {
+        listEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);font-size:13px;padding:24px 10px;background:var(--surface-2);border:1px dashed var(--border);border-radius:12px;">目前尚無已清倉結算的${mkt === "US" ? "複委託美股" : "台股"}紀錄</div>`;
+        return;
+      }
+
+      listEl.innerHTML = list.map(h => {
+        const isUp = h.totalReturn >= 0;
+        const pctStr = h.totalBoughtCost > 0
+          ? ` (${isUp ? "+" : ""}${h.closedReturnPct.toFixed(2)}%)`
+          : "";
+        const periodStr = h.firstTradeDate && h.lastTradeDate
+          ? (h.firstTradeDate === h.lastTradeDate ? h.lastTradeDate : `${h.firstTradeDate} ~ ${h.lastTradeDate}`)
+          : "";
+        return `
+          <div class="holding-card">
+            <div class="holding-top">
+              <div onclick="openHoldingDetail('${mkt}', '${escJs(h.symbol)}', true)" style="cursor:pointer;">
+                <div class="holding-sym">
+                  ${escHtml(h.symbol)}
+                  <span style="font-size:12px;font-weight:500;color:#64748b;">${escHtml(h.name)}</span>
+                  <span class="badge badge-gray" style="vertical-align:middle;margin-left:4px;">已清倉</span>
+                </div>
+                <div class="holding-name">${periodStr ? escHtml(periodStr) + " • " : ""}共 ${h.trades.length} 筆歷史交易</div>
+              </div>
+              <div class="holding-pnl">
+                <div class="${getPnlClass(h.totalReturn, mkt)}" style="font-size:15px;">
+                  ${fmtMoney(h.totalReturn, cur, true)}${pctStr}
+                </div>
+                <div style="font-size:11px;color:var(--text-muted);">已實現 ${fmtMoney(h.realizedPnl, cur, true)}</div>
+              </div>
+            </div>
+            <div class="holding-metrics">
+              <div>
+                <div class="metric-lbl">累計買進成本</div>
+                <div class="metric-val">${fmtMoney(h.totalBoughtCost, cur)}</div>
+              </div>
+              <div>
+                <div class="metric-lbl">累計賣出淨額</div>
+                <div class="metric-val">${fmtMoney(h.totalSoldProceeds, cur)}</div>
+              </div>
+              <div>
+                <div class="metric-lbl">累計實領股息</div>
+                <div class="metric-val" style="color:#2563eb;">${fmtMoney(h.totalDividends, cur)}</div>
+              </div>
+              <div style="text-align:right;">
+                <div class="metric-lbl">歷史明細</div>
+                <div class="metric-val"><button type="button" class="btn" style="padding:2px 7px;font-size:11px;" onclick="openHoldingDetail('${mkt}', '${escJs(h.symbol)}', true)">明細 (${h.trades.length})</button></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openHoldingDetail(market, symbol, fromClosed = false) {
+      const holdings = computeHoldings(market, true);
       const h = holdings.find(x => x.symbol === symbol);
       if (!h) return;
+      if (fromClosed) {
+        closeClosedPositionsModal();
+      }
       const cur = market === "US" ? "USD" : "TWD";
-      document.getElementById("detail-modal-title").textContent = `${symbol} ${h.name} — 歷史紀錄`;
+      const statusTag = h.isClosed ? "（已清倉）" : "";
+      document.getElementById("detail-modal-title").textContent = `${symbol} ${h.name}${statusTag} — 歷史紀錄`;
+
+      const backHeader = fromClosed
+        ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;font-size:12px;">
+            <div>
+              <span style="color:var(--text-muted);">含息總結算：</span>
+              <strong class="${getPnlClass(h.totalReturn, market)}">${fmtMoney(h.totalReturn, cur, true)}</strong>
+              <span style="color:var(--text-muted);margin-left:6px;">（領息 ${fmtMoney(h.totalDividends, cur)}）</span>
+            </div>
+            <button type="button" class="btn" style="padding:4px 9px;font-size:11px;" onclick="document.getElementById('detail-modal').classList.remove('open');openClosedPositionsModal('${market}')">← 返回已清倉</button>
+          </div>`
+        : "";
+
       const rows = h.trades.slice().reverse().map(tr => {
         const lbl = { BUY: "買進", SELL: "賣出", CASH_DIVIDEND: "現金股利", STOCK_DIVIDEND: "股票股利" }[tr.tradeType] || tr.tradeType;
         return `
@@ -3137,7 +3332,7 @@ export default {
           </div>
         `;
       }).join("");
-      document.getElementById("detail-modal-body").innerHTML = rows || "<p>無紀錄</p>";
+      document.getElementById("detail-modal-body").innerHTML = backHeader + (rows || "<p>無紀錄</p>");
       document.getElementById("detail-modal").classList.add("open");
     }
 
@@ -3145,7 +3340,7 @@ export default {
     async function syncLiveQuotes() {
       const workerUrl = (state.settings.workerUrl || "").trim();
       if (!workerUrl) {
-        showToast("尚未設定 Worker 網址，請先至「設定與備份」貼上或先按「模擬行情」體驗");
+        showToast("尚未設定 Worker 網址，請先至「設定」頁面貼上 Cloudflare Worker 網址");
         return;
       }
       const twHoldings = computeHoldings("TW");
@@ -3239,29 +3434,6 @@ export default {
           btn.textContent = `⏳ 冷卻中 (${left}s)`;
         }
       }, 1000);
-    }
-
-    async function simulateMarketQuotes() {
-      const nowStr = new Date().toLocaleTimeString("zh-TW", { hour12: false });
-      for (const mkt of ["TW", "US"]) {
-        const holdings = computeHoldings(mkt);
-        for (const h of holdings) {
-          const delta = (Math.random() - 0.45) * 0.03; // -1.35% ~ +1.65%
-          const newPrice = Number((h.currentPrice * (1 + delta)).toFixed(2));
-          const key = `${mkt}_${h.symbol}`;
-          const item = { key, market: mkt, symbol: h.symbol, name: h.name, currentPrice: newPrice, prevClose: h.currentPrice, updatedAt: nowStr, updatedAtIso: nowIso() };
-          state.stockQuotes[key] = item;
-          await idbPut("stock_quotes", item);
-        }
-      }
-      const fxDelta = (Math.random() - 0.5) * 0.16;
-      await saveSetting("usdTwdRate", Number(((Number(state.settings.usdTwdRate) || 32.45) + fxDelta).toFixed(2)));
-      await saveSetting("quoteStatus", "LIVE");
-      await saveSetting("quoteUpdatedAt", `${todayStr()} ${nowStr}（模擬）`);
-      await syncTodayAutoSnapshot(false);
-      markDirtyAndScheduleSync();
-      refreshAllViews();
-      showToast(`已模擬更新台美股報價與匯率 (${state.settings.usdTwdRate})`);
     }
 
     function openBatchPasteModal() {
@@ -5972,6 +6144,10 @@ export default {
       renderTrends();
       renderTransactions();
       renderSettings();
+      const closedModal = document.getElementById("closed-positions-modal");
+      if (closedModal && closedModal.classList.contains("open")) {
+        renderClosedPositionsModal();
+      }
     }
 
     document.addEventListener("keydown", (e) => {
