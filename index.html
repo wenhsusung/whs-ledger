@@ -389,6 +389,10 @@
     .tx-sum-top strong { color: #0f172a; }
     .tx-sum-vals { display: flex; gap: 4px 12px; flex-wrap: wrap; margin-top: 2px; }
     .tx-sum-vals b { font-weight: 700; }
+    @media (max-width: 767px) {
+      .tx-sum-vals { display: grid; grid-template-columns: 1fr; gap: 1px; }
+    }
+    .tx-month-stats > span { white-space: nowrap; }
     .tx-sum-note { font-size: 11px; color: #94a3b8; margin-top: 2px; }
     .tx-link { background: none; border: none; color: #2563eb; font-size: 12px; font-weight: 600; cursor: pointer; padding: 2px 4px; }
     .tx-month-head {
@@ -1144,7 +1148,7 @@
             <div>
               <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
               <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.7</strong>（支援台股＋台北富邦美股複委託）
+                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.8</strong>（支援台股＋台北富邦美股複委託）
               </div>
             </div>
           </div>
@@ -1394,7 +1398,7 @@
       </div>
 
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.3.7</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.3.8</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -1805,7 +1809,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.3.7";
+    const APP_VERSION = "v3.3.8";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -3372,7 +3376,13 @@ export default {
             title,
             sub,
             amtText,
-            amtColor: "#2563eb"
+            amtColor: "#2563eb",
+            flows: (() => {
+              const outAmt = Number(tx.amount) || 0;
+              const toRaw = Number(tx.toAmount);
+              const inAmt = isFx ? (Number.isFinite(toRaw) ? toRaw : 0) : (Number.isFinite(toRaw) && tx.toAmount !== "" && tx.toAmount != null ? toRaw : outAmt);
+              return [{ cur: fromCur, inc: 0, exp: outAmt }, { cur: toCur, inc: inAmt, exp: 0 }];
+            })()
           });
         } else {
           const isExp = tx.type === "EXPENSE";
@@ -3386,9 +3396,7 @@ export default {
             sub: `${tx.date} • ${acc ? acc.name : "未知帳戶"}`,
             amtText: `${isExp ? "-" : "+"}${fmtMoney(tx.amount, cur)}`,
             amtColor: isExp ? "#dc2626" : "#16a34a",
-            cashType: isExp ? "EXPENSE" : "INCOME",
-            amount: Number(tx.amount) || 0,
-            currency: cur
+            flows: [{ cur, inc: isExp ? 0 : (Number(tx.amount) || 0), exp: isExp ? (Number(tx.amount) || 0) : 0 }]
           });
         }
       });
@@ -3447,7 +3455,10 @@ export default {
           title: `${flag} ${typeLabel} ${tr.symbol}${tr.name && tr.name !== tr.symbol ? " " + tr.name : ""}`,
           sub: [tr.date, detailStr, acc ? acc.name : "", tr.note].filter(Boolean).join(" • "),
           amtText,
-          amtColor
+          amtColor,
+          flows: tr.tradeType === "BUY"
+            ? [{ cur, inc: 0, exp: netAmt }]
+            : ((tr.tradeType === "SELL" || tr.tradeType === "CASH_DIVIDEND") ? [{ cur, inc: netAmt, exp: 0 }] : [])
         });
       });
 
@@ -4048,17 +4059,51 @@ export default {
       }
     }
 
-    function sumTxCashTotals(items) {
+    // 依目前類別篩選決定哪些紀錄計入收支合計：
+    //  全部紀錄 → 日常收支＋台股＋美股（轉帳只是帳戶間移動，不計入）
+    //  其他標籤 → 只計該類別本身
+    function getTxCountedKinds() {
+      return currentTxFilter === "ALL" ? ["CASH", "TW_STOCK", "US_STOCK"] : [currentTxFilter];
+    }
+
+    function sumTxFlows(items) {
+      const kinds = getTxCountedKinds();
       const totals = {};
       for (const it of items) {
-        if (it.kind !== "CASH") continue;
-        const cur = it.currency || "TWD";
-        const b = totals[cur] || (totals[cur] = { inc: 0, exp: 0, n: 0 });
-        if (it.cashType === "EXPENSE") b.exp += Number(it.amount) || 0;
-        else b.inc += Number(it.amount) || 0;
-        b.n++;
+        if (!kinds.includes(it.kind) || !Array.isArray(it.flows)) continue;
+        for (const f of it.flows) {
+          const cur = f.cur || "TWD";
+          const b = totals[cur] || (totals[cur] = { inc: 0, exp: 0 });
+          b.inc += Number(f.inc) || 0;
+          b.exp += Number(f.exp) || 0;
+        }
       }
       return totals;
+    }
+
+    // 各類別標籤的收支名稱與計算說明
+    function getTxSummaryLabels(items) {
+      const f = currentTxFilter;
+      if (f === "TW_STOCK" || f === "US_STOCK") {
+        return {
+          inc: "收入（賣出＋現金股利）",
+          exp: "支出（買進）",
+          note: "※ 以交割金額計（含手續費與稅）；股票股利不計金額。結餘為淨現金流，不等於投資損益。"
+        };
+      }
+      if (f === "TRANSFER") {
+        return {
+          inc: "收入（轉入）",
+          exp: "支出（轉出）",
+          note: "※ 依幣別計：轉出金額列支出、轉入金額列收入。同幣別轉帳收支相抵；跨幣別換匯可看出各幣別的淨流向。"
+        };
+      }
+      const notes = [];
+      if (f === "ALL") {
+        if (items.some(i => i.kind === "TW_STOCK" || i.kind === "US_STOCK")) notes.push("股票以交割金額計（買進列支出，賣出與現金股利列收入）");
+        if (items.some(i => i.kind === "TRANSFER")) notes.push("轉帳為帳戶間移動，不計入");
+      }
+      return { inc: "收入", exp: "支出", note: notes.length ? `※ ${notes.join("；")}` : "" };
     }
 
     // 台幣與美元分開列示，不以匯率混算
@@ -4140,25 +4185,25 @@ export default {
       const groups = Array.from(groupMap, ([ym, list]) => ({ ym, list }));
       txLastGroupKeys = groups.map(g => g.ym);
 
-      // 摘要列：篩選結果的收支合計（只計日常收支；轉帳與股票交易不計入）
-      const totals = sumTxCashTotals(items);
-      const hasCash = Object.keys(totals).length > 0;
-      const hasNonCash = items.some(i => i.kind !== "CASH");
+      // 摘要列：篩選結果的收入、支出、結餘（台幣與美元分開列示）
+      const totals = sumTxFlows(items);
+      const hasTotals = Object.keys(totals).length > 0;
+      const labels = getTxSummaryLabels(items);
       const multi = groups.length > 1;
       let sumHtml = `<div class="tx-sum-top"><span><strong>${escHtml(range.label)}</strong>${range.hint ? `（${escHtml(range.hint)}）` : ""}｜共 ${FMT_INT.format(items.length)} 筆</span>`;
       if (multi) {
         sumHtml += `<span><button type="button" class="tx-link" onclick="setAllTxMonths(true)">全部展開</button><button type="button" class="tx-link" onclick="setAllTxMonths(false)">全部收合</button></span>`;
       }
       sumHtml += `</div>`;
-      if (hasCash) {
+      if (hasTotals) {
         sumHtml += `<div class="tx-sum-vals">
-          <span>收入 <b style="color:#16a34a;">${fmtTxCurList(totals, b => b.inc)}</b></span>
-          <span>支出 <b style="color:#dc2626;">${fmtTxCurList(totals, b => b.exp)}</b></span>
+          <span>${labels.inc} <b style="color:#16a34a;">${fmtTxCurList(totals, b => b.inc)}</b></span>
+          <span>${labels.exp} <b style="color:#dc2626;">${fmtTxCurList(totals, b => b.exp)}</b></span>
           <span>結餘 <b style="color:#0f172a;">${fmtTxCurList(totals, b => b.inc - b.exp, true)}</b></span>
         </div>`;
-        if (hasNonCash) sumHtml += `<div class="tx-sum-note">※ 收支合計不含轉帳與股票交易</div>`;
+        if (labels.note) sumHtml += `<div class="tx-sum-note">${labels.note}</div>`;
       } else {
-        sumHtml += `<div class="tx-sum-note">此篩選結果沒有日常收支（轉帳與股票交易不計入收支合計）</div>`;
+        sumHtml += `<div class="tx-sum-note">此篩選結果沒有可計算金額的紀錄（股票股利只增加股數，不計金額）</div>`;
       }
       sumEl.innerHTML = sumHtml;
 
@@ -4172,13 +4217,13 @@ export default {
         else if (Object.prototype.hasOwnProperty.call(openMap, g.ym)) open = openMap[g.ym];
         else open = kw ? true : (g.ym === curYm || idx === 0);
 
-        const mt = sumTxCashTotals(g.list);
+        const mt = sumTxFlows(g.list);
         const statParts = [];
         if (Object.keys(mt).length) {
           statParts.push(`<span style="color:#16a34a;">收 ${fmtTxCurList(mt, b => b.inc)}</span>`);
           statParts.push(`<span style="color:#dc2626;">支 ${fmtTxCurList(mt, b => b.exp)}</span>`);
         }
-        statParts.push(`${FMT_INT.format(g.list.length)} 筆`);
+        statParts.push(`<span>${FMT_INT.format(g.list.length)} 筆</span>`);
         const headAttrs = multi
           ? `role="button" tabindex="0" aria-expanded="${open}" onclick="toggleTxMonth(${jsArg(g.ym)}, ${open})" onkeydown="txRowKey(event, this)"`
           : "";
