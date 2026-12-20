@@ -525,6 +525,27 @@
       margin-top: 2px;
     }
     .nav-item.active { color: #2563eb; }
+    .nav-item[data-view="settings"] { position: relative; }
+    .nav-alert-dot {
+      position: absolute;
+      top: 4px;
+      left: calc(50% + 7px);
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #ef4444;
+      border: 2px solid #fff;
+      box-sizing: content-box;
+    }
+    .nav-alert-dot[hidden] { display: none; }
+    .repo-size-meter {
+      height: 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      overflow: hidden;
+      margin: 6px 0 4px;
+    }
+    .repo-size-meter > div { height: 100%; border-radius: 999px; transition: width .3s ease; }
     .nav-icon { font-size: 18px; line-height: 1; }
 
     /* Modal */
@@ -1021,7 +1042,7 @@
             <div>
               <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
               <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.5</strong>（支援台股＋台北富邦美股複委託）
+                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.6</strong>（支援台股＋台北富邦美股複委託）
               </div>
             </div>
           </div>
@@ -1099,6 +1120,14 @@
           <button type="button" class="btn btn-primary" onclick="saveSyncSettings(true)">💾 儲存並立即同步</button>
           <button type="button" class="btn" onclick="copyPairingCode()">📋 複製配對碼（給 iPad）</button>
           <button type="button" class="btn" onclick="openPairingModal()">📥 貼上配對碼</button>
+        </div>
+
+        <div id="repo-size-box" style="border:1px solid var(--border);border-radius:10px;padding:9px 11px;margin-bottom:10px;background:var(--surface-2);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <strong style="font-size:13px;color:#0f172a;">📦 GitHub 儲存庫容量</strong>
+            <button type="button" class="btn" id="btn-repo-size" style="padding:4px 9px;font-size:11px;" onclick="checkRepoSize({ silent: false })">🔄 立即檢查</button>
+          </div>
+          <div id="repo-size-body" style="font-size:12px;color:#475569;line-height:1.6;margin-top:4px;">完成 GitHub 同步設定後即可檢查。</div>
         </div>
 
         <details style="font-size:12px;color:#475569;">
@@ -1263,7 +1292,7 @@
       </div>
 
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.3.5</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.3.6</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -1284,6 +1313,7 @@
         <span class="nav-icon">🧾</span><span>交易明細</span>
       </button>
       <button class="nav-item" data-view="settings" onclick="switchView('settings')">
+        <span class="nav-alert-dot" id="nav-settings-dot" hidden></span>
         <span class="nav-icon">⚙️</span><span>設定</span>
       </button>
     </div>
@@ -1669,7 +1699,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.3.5";
+    const APP_VERSION = "v3.3.6";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -2501,7 +2531,10 @@ export default {
       lastSyncedAt: "",
       dirty: false,
       deviceId: "",
-      syncBaselineAt: "" // 上次「本機資料已完整併入雲端」的時間點，用於偵測長期離線裝置
+      syncBaselineAt: "", // 上次「本機資料已完整併入雲端」的時間點，用於偵測長期離線裝置
+      repoSizeInfo: null,   // 最近一次儲存庫容量檢查結果 { repoKey, sizeKB, fileBytes, level, checkedAt }
+      repoSizeSamples: [],  // 每日容量取樣 [{ repoKey, d, kb }]，用於估算成長速度
+      repoSizeWarnedAt: ""  // 上次跳出容量警告的日期（每天最多自動提醒一次）
     };
     let isAppBooted = false;
     let isSyncingNow = false;
@@ -2578,6 +2611,20 @@ export default {
     let syncRetryTimer = null;
     let syncRetryAttempt = 0;
     const SYNC_RETRY_DELAYS_MS = [30000, 60000, 120000, 300000, 600000];
+
+    // ---- 儲存庫容量監控（v3.3.6）----
+    // GitHub 官方建議：儲存庫最好小於 1 GB、強烈建議小於 5 GB；單檔超過 50 MiB 會警告、超過 100 MiB 會被拒絕。
+    const REPO_SIZE_NOTICE_KB = 800 * 1024;          // 800 MB：提前提醒
+    const REPO_SIZE_WARN_KB = 1024 * 1024;           // 1 GB：超過 GitHub 建議值
+    const REPO_SIZE_DANGER_KB = 5 * 1024 * 1024;     // 5 GB：超過 GitHub 強烈建議值
+    const SYNC_FILE_NOTICE_BYTES = 25 * 1024 * 1024; // 同步檔 25 MiB：提前提醒
+    const SYNC_FILE_WARN_BYTES = 50 * 1024 * 1024;   // 同步檔 50 MiB：GitHub 開始警告
+    const SYNC_FILE_DANGER_BYTES = 90 * 1024 * 1024; // 同步檔 90 MiB：逼近 100 MiB 硬上限
+    const REPO_SIZE_AUTO_INTERVAL_MS = 12 * 60 * 60 * 1000;
+    const REPO_SIZE_MIN_RETRY_MS = 10 * 60 * 1000;
+    let isCheckingRepoSize = false;
+    let lastRepoSizeError = "";
+    let lastRepoSizeAttemptMs = 0;
 
     const EXPENSE_CATEGORIES = ["餐飲美食", "交通通勤", "日常採買", "居家帳單", "娛樂休閒", "醫療保健", "服飾美容", "其他支出"];
     const INCOME_CATEGORIES = ["薪資獎金", "副業接案", "利息回饋", "紅包禮金", "其他收入"];
@@ -2784,6 +2831,8 @@ export default {
       if (!syncMeta.branch) syncMeta.branch = "main";
       if (!syncMeta.path) syncMeta.path = "smart-ledger-sync.json";
       if (typeof syncMeta.autoSync !== "boolean") syncMeta.autoSync = true;
+      if (!Array.isArray(syncMeta.repoSizeSamples)) syncMeta.repoSizeSamples = [];
+      if (syncMeta.repoSizeInfo && typeof syncMeta.repoSizeInfo !== "object") syncMeta.repoSizeInfo = null;
       if (!syncMeta.deviceId) {
         await saveSyncMetaKey("deviceId", getDefaultDeviceId());
       }
@@ -4507,6 +4556,10 @@ export default {
 
       try {
         renderSyncSettingsUI();
+      } catch (e) {}
+
+      try {
+        maybeAutoCheckRepoSize();
       } catch (e) {}
 
       try {
@@ -6741,6 +6794,296 @@ export default {
       }
     }
 
+    // ================= 儲存庫容量監控（v3.3.6） =================
+    function getRepoKey() {
+      return `${(syncMeta.owner || "").trim()}/${(syncMeta.repo || "").trim()}`.toLowerCase();
+    }
+
+    function fmtStorageSize(bytes) {
+      const b = Number(bytes);
+      if (!Number.isFinite(b) || b < 0) return "—";
+      if (b < 1024) return `${b} B`;
+      if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+      if (b < 1024 * 1024 * 1024) return `${(b / 1024 / 1024).toFixed(b < 10 * 1024 * 1024 ? 2 : 1)} MB`;
+      return `${(b / 1024 / 1024 / 1024).toFixed(2)} GB`;
+    }
+
+    // 0 正常｜1 提前提醒｜2 超過 GitHub 建議值｜3 超過強烈建議值或逼近單檔上限
+    function computeRepoSizeLevel(sizeKB, fileBytes) {
+      const kb = Number(sizeKB) || 0;
+      const fb = Number(fileBytes) || 0;
+      let level = 0;
+      if (kb >= REPO_SIZE_DANGER_KB) level = Math.max(level, 3);
+      else if (kb >= REPO_SIZE_WARN_KB) level = Math.max(level, 2);
+      else if (kb >= REPO_SIZE_NOTICE_KB) level = Math.max(level, 1);
+      if (fb >= SYNC_FILE_DANGER_BYTES) level = Math.max(level, 3);
+      else if (fb >= SYNC_FILE_WARN_BYTES) level = Math.max(level, 2);
+      else if (fb >= SYNC_FILE_NOTICE_BYTES) level = Math.max(level, 1);
+      return level;
+    }
+
+    async function githubGetJson(url, timeoutMs = 15000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const resp = await fetch(url, { headers: getGitHubHeaders(), cache: "no-store", signal: controller.signal });
+        if (resp.status === 401) throw new Error("AUTH_401");
+        if (resp.status === 403) throw new Error("PERM_403");
+        if (resp.status === 404) throw new Error("REPO_404");
+        if (!resp.ok) throw new Error(`HTTP_${resp.status}`);
+        return await resp.json();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    // GitHub 回傳的 size 單位為 KB，屬於定期重新計算的近似值
+    async function fetchGitHubRepoInfo() {
+      const owner = encodeURIComponent(syncMeta.owner.trim());
+      const repo = encodeURIComponent(syncMeta.repo.trim());
+      const data = await githubGetJson(`https://api.github.com/repos/${owner}/${repo}`);
+      const sizeKB = Number(data && data.size);
+      if (!Number.isFinite(sizeKB) || sizeKB < 0) throw new Error("SIZE_UNAVAILABLE");
+      return { sizeKB, isPrivate: data.private === true };
+    }
+
+    // 透過列出上層資料夾取得同步檔大小（bytes），不需下載檔案內容
+    async function fetchSyncFileSizeBytes() {
+      const owner = encodeURIComponent(syncMeta.owner.trim());
+      const repo = encodeURIComponent(syncMeta.repo.trim());
+      const branch = encodeURIComponent((syncMeta.branch || "main").trim());
+      const cleanPath = (syncMeta.path || "smart-ledger-sync.json").trim().replace(/^\/+/, "");
+      const parts = cleanPath.split("/");
+      const fileName = parts.pop();
+      const parentPath = parts.map(encodeURIComponent).join("/");
+      const dirUrl = parentPath
+        ? `https://api.github.com/repos/${owner}/${repo}/contents/${parentPath}?ref=${branch}`
+        : `https://api.github.com/repos/${owner}/${repo}/contents?ref=${branch}`;
+      try {
+        const list = await githubGetJson(dirUrl);
+        if (!Array.isArray(list)) return null;
+        const match = list.find(item => item && (item.path === cleanPath || item.name === fileName));
+        return match && Number.isFinite(Number(match.size)) ? Number(match.size) : null;
+      } catch (e) {
+        if (e.message === "REPO_404") return null; // 尚未同步過、檔案不存在
+        throw e;
+      }
+    }
+
+    function repoSizeErrorText(err) {
+      if (isNetworkError(err)) return "網路連線不穩或目前離線，無法查詢儲存庫容量";
+      const code = String((err && err.message) || "");
+      if (code === "AUTH_401") return "Token 無效或已過期，請重新產生 Token";
+      if (code === "PERM_403") return "GitHub 拒絕存取（權限不足或 API 次數暫時用盡），請稍後再試";
+      if (code === "REPO_404") return "找不到此儲存庫，或 Token 未授權存取此儲存庫";
+      if (code === "SIZE_UNAVAILABLE") return "GitHub 未回傳儲存庫大小，請稍後再試";
+      return `查詢失敗（${code || "未知錯誤"}）`;
+    }
+
+    function getRepoSizeSamplesForCurrent() {
+      const key = getRepoKey();
+      return (Array.isArray(syncMeta.repoSizeSamples) ? syncMeta.repoSizeSamples : [])
+        .filter(x => x && x.repoKey === key && x.d && Number.isFinite(Number(x.kb)))
+        .sort((a, b) => String(a.d).localeCompare(String(b.d)));
+    }
+
+    // 以 7 天以上的取樣估算每日成長量
+    function estimateRepoGrowth() {
+      const samples = getRepoSizeSamplesForCurrent();
+      if (samples.length < 2) return null;
+      const first = samples[0];
+      const last = samples[samples.length - 1];
+      const days = (Date.parse(last.d + "T00:00:00Z") - Date.parse(first.d + "T00:00:00Z")) / 86400000;
+      if (!(days >= 7)) return null;
+      const kbPerDay = (Number(last.kb) - Number(first.kb)) / days;
+      return { kbPerDay, days: Math.round(days) };
+    }
+
+    async function checkRepoSize(opts = {}) {
+      const { silent = false } = opts;
+      if (!isSyncConfigured()) {
+        if (!silent) {
+          openSyncSettingsSection();
+          showToast("請先完成 GitHub 私人庫與加密密碼設定");
+        }
+        return false;
+      }
+      if (navigator.onLine === false) {
+        if (!silent) showToast("目前離線，恢復連線後再檢查儲存庫容量");
+        return false;
+      }
+      if (isCheckingRepoSize) {
+        if (!silent) showToast("正在檢查儲存庫容量…");
+        return false;
+      }
+      isCheckingRepoSize = true;
+      lastRepoSizeAttemptMs = Date.now();
+      const repoKey = getRepoKey();
+      renderRepoSizeUI();
+      try {
+        const [repoInfo, fileBytes] = await Promise.all([fetchGitHubRepoInfo(), fetchSyncFileSizeBytes()]);
+        if (getRepoKey() !== repoKey) return false; // 檢查途中切換了儲存庫
+        const level = computeRepoSizeLevel(repoInfo.sizeKB, fileBytes);
+        const info = {
+          repoKey,
+          sizeKB: repoInfo.sizeKB,
+          fileBytes,
+          isPrivate: repoInfo.isPrivate,
+          level,
+          checkedAt: nowIso()
+        };
+        await saveSyncMetaKey("repoSizeInfo", info);
+
+        // 每日取樣一次（同一天以最新值覆蓋），每個儲存庫最多保留 90 筆
+        const today = todayStr();
+        const others = (Array.isArray(syncMeta.repoSizeSamples) ? syncMeta.repoSizeSamples : [])
+          .filter(x => x && !(x.repoKey === repoKey && x.d === today));
+        const mine = others.filter(x => x.repoKey === repoKey)
+          .sort((a, b) => String(a.d).localeCompare(String(b.d)));
+        const rest = others.filter(x => x.repoKey !== repoKey);
+        mine.push({ repoKey, d: today, kb: repoInfo.sizeKB });
+        await saveSyncMetaKey("repoSizeSamples", rest.concat(mine.slice(-90)));
+
+        lastRepoSizeError = "";
+        renderRepoSizeUI();
+
+        const sizeText = fmtStorageSize(repoInfo.sizeKB * 1024);
+        if (!silent) {
+          if (level >= 2) showToast(`⚠️ ${repoSizeHeadline(info)}，請依下方步驟處理`);
+          else if (level === 1) showToast(`儲存庫 ${sizeText}，已接近 GitHub 建議上限，建議及早規劃`);
+          else showToast(`儲存庫容量正常（${sizeText}）`);
+        } else if (level >= 2 && syncMeta.repoSizeWarnedAt !== today) {
+          await saveSyncMetaKey("repoSizeWarnedAt", today);
+          showToast(`⚠️ ${repoSizeHeadline(info)}，請至「設定」頁處理`);
+        }
+        return true;
+      } catch (err) {
+        lastRepoSizeError = repoSizeErrorText(err);
+        renderRepoSizeUI();
+        if (!silent) showToast(lastRepoSizeError);
+        return false;
+      } finally {
+        isCheckingRepoSize = false;
+        renderRepoSizeUI();
+      }
+    }
+
+    // 自動檢查：從未檢查、換了儲存庫、或距上次檢查超過 12 小時才查（失敗後至少隔 10 分鐘）
+    function maybeAutoCheckRepoSize() {
+      if (!isSyncConfigured() || navigator.onLine === false || isCheckingRepoSize) return;
+      if (Date.now() - lastRepoSizeAttemptMs < REPO_SIZE_MIN_RETRY_MS) return;
+      const info = syncMeta.repoSizeInfo;
+      const stale = !info || info.repoKey !== getRepoKey() ||
+        !(Date.now() - Date.parse(info.checkedAt || "") < REPO_SIZE_AUTO_INTERVAL_MS);
+      if (stale) checkRepoSize({ silent: true });
+    }
+
+    function repoSizeHeadline(info) {
+      const sizeText = fmtStorageSize(info.sizeKB * 1024);
+      const fb = Number(info.fileBytes) || 0;
+      if (fb >= SYNC_FILE_DANGER_BYTES) return `同步檔已達 ${fmtStorageSize(fb)}，逼近 GitHub 單檔 100 MB 上限`;
+      if (info.sizeKB >= REPO_SIZE_DANGER_KB) return `儲存庫已達 ${sizeText}，超過 GitHub 強烈建議的 5 GB`;
+      if (info.sizeKB >= REPO_SIZE_WARN_KB) return `儲存庫已達 ${sizeText}，超過 GitHub 建議的 1 GB`;
+      if (fb >= SYNC_FILE_WARN_BYTES) return `同步檔已達 ${fmtStorageSize(fb)}，超過 GitHub 單檔 50 MB 警告門檻`;
+      if (info.sizeKB >= REPO_SIZE_NOTICE_KB) return `儲存庫已達 ${sizeText}，接近 GitHub 建議的 1 GB`;
+      if (fb >= SYNC_FILE_NOTICE_BYTES) return `同步檔已達 ${fmtStorageSize(fb)}，檔案偏大`;
+      return `儲存庫 ${sizeText}，容量正常`;
+    }
+
+    function updateRepoSizeAlertDot() {
+      const dot = document.getElementById("nav-settings-dot");
+      if (!dot) return;
+      const info = syncMeta.repoSizeInfo;
+      const show = Boolean(info && info.repoKey === getRepoKey() && isSyncConfigured() && Number(info.level) >= 2);
+      dot.hidden = !show;
+      const btn = dot.closest(".nav-item");
+      if (btn) btn.title = show ? "GitHub 儲存庫容量需要處理" : "";
+    }
+
+    function renderRepoSizeUI() {
+      updateRepoSizeAlertDot();
+      const body = document.getElementById("repo-size-body");
+      const btn = document.getElementById("btn-repo-size");
+      if (btn) {
+        btn.disabled = isCheckingRepoSize || !isSyncConfigured();
+        btn.textContent = isCheckingRepoSize ? "⏳ 檢查中…" : "🔄 立即檢查";
+      }
+      if (!body) return;
+      if (!isSyncConfigured()) {
+        body.innerHTML = "完成 GitHub 同步設定後即可檢查。";
+        return;
+      }
+      const info = syncMeta.repoSizeInfo;
+      const hasInfo = Boolean(info && info.repoKey === getRepoKey() && Number.isFinite(Number(info.sizeKB)));
+      const parts = [];
+      if (!hasInfo) {
+        parts.push(`<div>${isCheckingRepoSize ? "正在向 GitHub 查詢…" : "尚未檢查過此儲存庫的容量。"}</div>`);
+      } else {
+        const level = Number(info.level) || 0;
+        const colors = ["#16a34a", "#d97706", "#dc2626", "#991b1b"];
+        const bgs = ["#f0fdf4", "#fffbeb", "#fef2f2", "#fef2f2"];
+        const borders = ["#bbf7d0", "#fde68a", "#fecaca", "#fca5a5"];
+        const pct = Math.min(100, Math.max(0, info.sizeKB / REPO_SIZE_WARN_KB * 100));
+        const icon = level >= 2 ? "⚠️" : (level === 1 ? "🔔" : "✅");
+        parts.push(`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span>儲存庫 <strong style="color:#0f172a;">${escHtml(syncMeta.owner)}/${escHtml(syncMeta.repo)}</strong></span><strong style="color:${colors[level]};">${escHtml(fmtStorageSize(info.sizeKB * 1024))}</strong></div>`);
+        parts.push(`<div class="repo-size-meter" title="相對於 GitHub 建議上限 1 GB"><div style="width:${Math.max(pct, 1.5).toFixed(1)}%;background:${colors[level]};"></div></div>`);
+        parts.push(`<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);"><span>0</span><span>${pct.toFixed(pct < 10 ? 1 : 0)}%（建議上限 1 GB）</span></div>`);
+        const fileLine = info.fileBytes == null
+          ? "同步檔：尚未建立或無法取得"
+          : `同步檔（最新版本）：${escHtml(fmtStorageSize(info.fileBytes))}（GitHub 單檔 50 MB 警告、100 MB 拒收）`;
+        parts.push(`<div style="margin-top:4px;">${fileLine}</div>`);
+
+        // 成長估算：每次同步都會新增一份完整的加密檔（密文幾乎無法再壓縮），儲存庫約以「同步檔大小 × 同步次數」成長
+        const growth = estimateRepoGrowth();
+        if (growth && growth.kbPerDay > 0) {
+          let line = `近 ${growth.days} 天平均每天增加約 ${escHtml(fmtStorageSize(growth.kbPerDay * 1024))}`;
+          if (info.sizeKB < REPO_SIZE_WARN_KB) {
+            const daysLeft = Math.ceil((REPO_SIZE_WARN_KB - info.sizeKB) / growth.kbPerDay);
+            line += daysLeft > 3650 ? "，短期內不會達到 1 GB" : `，照此速度約 ${daysLeft} 天後達到 1 GB`;
+          }
+          parts.push(`<div>${line}</div>`);
+        } else if (growth) {
+          parts.push(`<div>近 ${growth.days} 天容量沒有明顯成長</div>`);
+        } else if (Number(info.fileBytes) > 0 && info.sizeKB < REPO_SIZE_WARN_KB) {
+          const syncsLeft = Math.floor((REPO_SIZE_WARN_KB - info.sizeKB) * 1024 / Number(info.fileBytes));
+          parts.push(`<div>每次同步約增加一份同步檔大小；粗估還可同步約 ${syncsLeft.toLocaleString()} 次才會達到 1 GB（累積 7 天以上紀錄後改以實際成長速度估算）</div>`);
+        }
+        if (info.isPrivate === false) {
+          parts.push(`<div style="color:#dc2626;font-weight:600;">⚠️ 此儲存庫目前為公開（Public），雖然內容已加密，仍建議改為 Private。</div>`);
+        }
+        parts.push(`<div style="font-size:11px;color:var(--text-muted);">上次檢查：${escHtml(new Date(info.checkedAt).toLocaleString("zh-TW", { hour12: false }))}｜GitHub 的儲存庫大小為定期重新計算的近似值，剛同步完可能尚未更新。</div>`);
+
+        if (level >= 1) {
+          const fb = Number(info.fileBytes) || 0;
+          const repoBig = info.sizeKB >= REPO_SIZE_NOTICE_KB;
+          const fileBig = fb >= SYNC_FILE_NOTICE_BYTES;
+          let advice = `<div style="margin-top:7px;background:${bgs[level]};border:1px solid ${borders[level]};border-radius:8px;padding:8px 10px;color:#334155;">`;
+          advice += `<div style="font-weight:700;color:${colors[level]};margin-bottom:4px;">${icon} ${escHtml(repoSizeHeadline(info))}</div>`;
+          if (repoBig) {
+            advice += `<div>儲存庫變大主要是 Git 歷史累積了每次同步的舊版密文；「以本機強制覆蓋雲端」與精簡資料都<strong>無法</strong>縮小歷史。建議改用全新的私人庫：</div>
+              <ol style="padding-left:18px;margin:4px 0;">
+                <li>先到下方「⬇️ 匯出 JSON 完整備份」保存一份完整備份。</li>
+                <li>在 iPhone 與 iPad 各按一次「🔄 立即同步」，確認兩台資料都已併入雲端。</li>
+                <li>到 GitHub 新建一個 <strong>Private</strong> 儲存庫（例如 <code>smart-ledger-data-2</code>）。</li>
+                <li>編輯 Fine-grained Token，在 Repository access 加入新儲存庫（Contents：Read and write），或產生新 Token。</li>
+                <li>在本頁把「私人儲存庫名稱」（必要時連同 Token）改成新的，按「💾 儲存並立即同步」。</li>
+                <li>用「📋 複製配對碼」把新設定貼到另一台裝置。</li>
+                <li>兩台都同步成功後，再到舊儲存庫的 Settings → Danger Zone → Delete this repository 刪除舊庫。</li>
+              </ol>`;
+          }
+          if (fileBig) {
+            advice += `<div style="margin-top:4px;">同步檔本身偏大：可到「資產趨勢」頁使用「🧹 精簡舊自動快照」減少資料量；同步檔越小，每次同步讓儲存庫成長的幅度也越小。</div>`;
+          }
+          advice += `</div>`;
+          parts.push(advice);
+        }
+      }
+      if (lastRepoSizeError) {
+        parts.push(`<div style="color:#dc2626;margin-top:4px;">❌ ${escHtml(lastRepoSizeError)}${hasInfo ? "（以上為上次檢查結果）" : ""}</div>`);
+      }
+      body.innerHTML = parts.join("");
+    }
+
     // 判斷同步失敗是否只是網路問題（離線、訊號不穩、逾時），而非帳號／密碼／格式錯誤
     function isNetworkError(err) {
       if (!err) return false;
@@ -7011,6 +7354,7 @@ export default {
 
       const autoEl = document.getElementById("sync-auto-toggle");
       if (autoEl) autoEl.checked = syncMeta.autoSync !== false;
+      try { renderRepoSizeUI(); } catch (e) {}
       updateSyncStatusUI();
     }
 
@@ -7115,6 +7459,10 @@ export default {
         await saveSyncMetaKey(k, "");
       }
       await saveSyncMetaKey("dirty", false);
+      await saveSyncMetaKey("repoSizeInfo", null);
+      await saveSyncMetaKey("repoSizeSamples", []);
+      await saveSyncMetaKey("repoSizeWarnedAt", "");
+      lastRepoSizeError = "";
       lastSyncError = "";
       renderSyncSettingsUI();
       showToast("已清除本機同步設定");
@@ -7345,6 +7693,7 @@ export default {
           syncSettingsInputsIfNeeded(false);
         }
         requestAnimationFrame(() => syncSettingsInputsIfNeeded(false));
+        try { maybeAutoCheckRepoSize(); } catch (e) {}
       }
 
       const scroller = document.getElementById("app-scroll");
@@ -7385,7 +7734,9 @@ export default {
         // 啟動載入完畢立即同步回填設定表單與狀態列，確保兩者永遠一致
         renderSyncSettingsUI();
         if (isSyncConfigured() && syncMeta.autoSync && navigator.onLine !== false) {
-          syncWithCloud({ silent: true, reason: "boot" });
+          syncWithCloud({ silent: true, reason: "boot" })
+            .then(ok => { if (ok) maybeAutoCheckRepoSize(); })
+            .catch(() => {});
         }
       } catch (err) {
         showToast("無法存取本機資料庫（請確認未開啟私密瀏覽模式）");
