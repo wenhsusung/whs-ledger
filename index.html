@@ -1021,7 +1021,7 @@
             <div>
               <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
               <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.4</strong>（支援台股＋台北富邦美股複委託）
+                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.5</strong>（支援台股＋台北富邦美股複委託）
               </div>
             </div>
           </div>
@@ -1033,6 +1033,7 @@
         <div style="font-size:11px;color:#475569;margin-top:8px;background:#f8fafc;padding:8px 10px;border-radius:8px;">
           🔒 <strong>本機優先 ＋ Gzip 壓縮端對端加密同步</strong>：日常帳務皆存於本機 IndexedDB 離線秒開；啟用 GitHub 私人庫同步時，資料會先於瀏覽器經 Gzip 壓縮並以 AES-256-GCM 加密才上傳（支援至 100 MB 與 ETag 快速略過），憑證與密碼絕不上傳雲端。
         </div>
+        <div id="offline-shell-status" style="font-size:11px;margin-top:6px;padding:7px 10px;border-radius:8px;background:#f8fafc;color:#475569;line-height:1.5;">📴 離線啟動：檢查中…</div>
       </div>
 
       <div class="ipad-two-col">
@@ -1262,7 +1263,7 @@
       </div>
 
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.3.4</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.3.5</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -1668,7 +1669,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.3.4";
+    const APP_VERSION = "v3.3.5";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -2570,6 +2571,13 @@ export default {
     let currentTrendRange = "ALL";             // 30D | 90D | YTD | ALL
     let selectedTrendDate = null;
     let syncCooldownTimer = null;
+
+    // ---- 離線支援（v3.3.5）----
+    let offlineShellStatus = "checking"; // checking | ready | missing | file | unsupported
+    let lastSyncNetworkIssue = false;    // 上次同步失敗是否為網路問題（不視為「異常」，改為自動重試）
+    let syncRetryTimer = null;
+    let syncRetryAttempt = 0;
+    const SYNC_RETRY_DELAYS_MS = [30000, 60000, 120000, 300000, 600000];
 
     const EXPENSE_CATEGORIES = ["餐飲美食", "交通通勤", "日常採買", "居家帳單", "娛樂休閒", "醫療保健", "服飾美容", "其他支出"];
     const INCOME_CATEGORIES = ["薪資獎金", "副業接案", "利息回饋", "紅包禮金", "其他收入"];
@@ -4545,6 +4553,8 @@ export default {
         }
       }
 
+      updateOfflineShellStatusUI();
+
       if (isAppBooted) {
         dirtyViews.settings = false;
       }
@@ -4831,7 +4841,15 @@ export default {
     }
 
     function forceReloadApp() {
-      showToast("正在重新載入最新版本...");
+      if (navigator.onLine === false) {
+        if (offlineShellStatus !== "ready" &&
+            !confirm("目前沒有網路，且離線啟動尚未啟用，重新載入後可能無法開啟頁面。\n\n確定仍要重新載入嗎？")) {
+          return;
+        }
+        showToast("目前離線，將重新載入本機快取版本...");
+      } else {
+        showToast("正在重新載入最新版本...");
+      }
       const baseUrl = location.protocol.startsWith("http")
         ? (window.location.origin + window.location.pathname)
         : window.location.href.split("?")[0].split("#")[0];
@@ -6659,7 +6677,7 @@ export default {
       if (pill) {
         pill.className = "sync-pill";
         if (!configured) {
-          pill.textContent = "☁️ 未設定";
+          pill.textContent = online ? "☁️ 未設定" : "📴 離線";
         } else if (isSyncingNow) {
           pill.textContent = "🔄 同步中";
           pill.classList.add("state-syncing");
@@ -6668,6 +6686,9 @@ export default {
         } else if (lastSyncError) {
           pill.textContent = "⚠️ 異常";
           pill.classList.add("state-error");
+        } else if (lastSyncNetworkIssue) {
+          pill.textContent = "☁️ 待重試";
+          pill.classList.add("state-dirty");
         } else if (syncMeta.dirty) {
           pill.textContent = "☁️ 待上傳";
           pill.classList.add("state-dirty");
@@ -6697,6 +6718,11 @@ export default {
           badge.textContent = "離線暫存";
           badge.className = "badge badge-gray";
           statusText.textContent = syncMeta.dirty ? "目前離線，新變更已暫存本機（連網後自動上傳）" : "目前離線，可正常離線記帳";
+        } else if (lastSyncNetworkIssue) {
+          badge.textContent = "網路不穩";
+          badge.className = "badge badge-gray";
+          statusText.textContent = (syncMeta.dirty ? "網路連線不穩，本機變更已安全暫存，" : "網路連線不穩，") +
+            (syncMeta.autoSync ? "稍後會自動重試（也可按「立即同步」）" : "請稍後按「立即同步」");
         } else if (syncMeta.dirty) {
           badge.textContent = "待上傳";
           badge.className = "badge badge-usd";
@@ -6713,6 +6739,39 @@ export default {
           lastTimeEl.textContent = `最後同步：${timeStr}`;
         }
       }
+    }
+
+    // 判斷同步失敗是否只是網路問題（離線、訊號不穩、逾時），而非帳號／密碼／格式錯誤
+    function isNetworkError(err) {
+      if (!err) return false;
+      if (navigator.onLine === false) return true;
+      if (err.name === "AbortError") return true;
+      const msg = String(err.message || "");
+      return err instanceof TypeError &&
+        /failed to fetch|load failed|networkerror|network connection|internet connection|offline/i.test(msg);
+    }
+
+    // 網路問題造成同步失敗時，以遞增間隔自動重試（30 秒 → 1 → 2 → 5 → 10 分鐘）
+    function scheduleNetworkRetry() {
+      if (!isSyncConfigured() || !syncMeta.autoSync) return;
+      clearTimeout(syncRetryTimer);
+      const delay = SYNC_RETRY_DELAYS_MS[Math.min(syncRetryAttempt, SYNC_RETRY_DELAYS_MS.length - 1)];
+      syncRetryAttempt++;
+      syncRetryTimer = setTimeout(() => {
+        syncRetryTimer = null;
+        if (navigator.onLine === false) return; // 交給 online 事件處理
+        if (syncMeta.dirty || lastSyncNetworkIssue) {
+          syncWithCloud({ silent: true, reason: "retry" });
+        }
+      }, delay);
+    }
+
+    function markSyncSucceeded() {
+      lastSyncError = "";
+      lastSyncNetworkIssue = false;
+      syncRetryAttempt = 0;
+      clearTimeout(syncRetryTimer);
+      syncRetryTimer = null;
     }
 
     function scheduleAutoPush(delayMs = 15000) {
@@ -6772,7 +6831,7 @@ export default {
               await saveSyncMetaKey("remoteEtag", remote.etag);
             }
             lastResumePullMs = Date.now();
-            lastSyncError = "";
+            markSyncSucceeded();
             if (!silent) showToast("已是最新資料（無需重新下載與寫入）！");
             return true;
           }
@@ -6800,7 +6859,7 @@ export default {
             await saveSyncMetaKey("dirty", mutatedDuringSync);
             needFollowUpSync = mutatedDuringSync;
             lastResumePullMs = Date.now();
-            lastSyncError = "";
+            markSyncSucceeded();
             if (!silent) showToast("雲端壓縮加密同步完成！");
             return true;
           }
@@ -6869,7 +6928,7 @@ export default {
           await saveSyncMetaKey("dirty", mutatedDuringSync);
           needFollowUpSync = mutatedDuringSync;
           lastResumePullMs = Date.now();
-          lastSyncError = "";
+          markSyncSucceeded();
           refreshAllViews();
 
           if (!silent && purgedCount === 0) {
@@ -6881,6 +6940,15 @@ export default {
         }
         throw new Error("CONFLICT_RETRY_EXCEEDED");
       } catch (err) {
+        if (isNetworkError(err)) {
+          // 網路問題：不標示為異常，變更保留在本機，稍後自動重試
+          lastSyncError = "";
+          lastSyncNetworkIssue = true;
+          scheduleNetworkRetry();
+          if (!silent) showToast("網路連線不穩，變更已安全暫存於本機，稍後將自動重試同步");
+          return false;
+        }
+        lastSyncNetworkIssue = false;
         lastSyncError = formatSyncErrorMessage(err);
         if (!silent || (err && err.message === "WRONG_PASSPHRASE")) {
           showToast(lastSyncError);
@@ -7179,15 +7247,68 @@ export default {
     });
 
     window.addEventListener("online", () => {
+      syncRetryAttempt = 0;
+      clearTimeout(syncRetryTimer);
+      syncRetryTimer = null;
       updateSyncStatusUI();
       if (isSyncConfigured() && syncMeta.autoSync) {
+        if (isAppBooted) {
+          showToast(syncMeta.dirty ? "已恢復網路連線，正在上傳離線期間的變更…" : "已恢復網路連線，正在檢查雲端更新…");
+        }
         syncWithCloud({ silent: true, reason: "online" });
+      } else if (isAppBooted) {
+        showToast("已恢復網路連線");
       }
     });
 
     window.addEventListener("offline", () => {
+      clearTimeout(autoPushTimer);
       updateSyncStatusUI();
+      if (isAppBooted) showToast("已切換為離線模式：可照常記帳，資料會先存在本機");
     });
+
+    // ---- 離線啟動：註冊 Service Worker（需將 sw.js 上傳到與本頁相同的資料夾）----
+    function updateOfflineShellStatusUI() {
+      const el = document.getElementById("offline-shell-status");
+      if (!el) return;
+      const map = {
+        checking: ["📴 離線啟動：檢查中…", "#f8fafc", "#475569"],
+        ready: ["📴 離線啟動：✅ 已啟用。沒有網路也能開啟 App；離線時的記帳會先存在本機，恢復連線後自動同步雲端。", "#f0fdf4", "#166534"],
+        missing: ["📴 離線啟動：⚠️ 未啟用。請把 sw.js 上傳到與本頁相同的 GitHub 資料夾，再於有網路時重新開啟一次。（已開啟的 App 仍可離線記帳）", "#fff7ed", "#9a3412"],
+        file: ["📴 離線啟動：以本機檔案（file://）開啟時不支援，請改用 GitHub Pages 的 https 網址。", "#f8fafc", "#475569"],
+        unsupported: ["📴 離線啟動：此瀏覽器不支援 Service Worker。", "#f8fafc", "#475569"]
+      };
+      const [text, bg, color] = map[offlineShellStatus] || map.checking;
+      el.textContent = text;
+      el.style.background = bg;
+      el.style.color = color;
+    }
+
+    function registerOfflineShell() {
+      const isSecure = location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+      if (location.protocol === "file:") {
+        offlineShellStatus = "file";
+      } else if (!("serviceWorker" in navigator) || !isSecure) {
+        offlineShellStatus = "unsupported";
+      }
+      if (offlineShellStatus !== "checking") {
+        updateOfflineShellStatusUI();
+        return;
+      }
+      const pageUrl = location.origin + location.pathname;
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" })
+        .then(() => navigator.serviceWorker.ready)
+        .then((reg) => {
+          offlineShellStatus = "ready";
+          // 確保「目前這個頁面」（不論檔名）一定存進離線快取
+          if (reg.active) reg.active.postMessage({ type: "CACHE_PAGE", url: pageUrl });
+          updateOfflineShellStatusUI();
+        })
+        .catch(() => {
+          offlineShellStatus = navigator.serviceWorker.controller ? "ready" : "missing";
+          updateOfflineShellStatusUI();
+        });
+    }
 
     const VIEW_RENDERERS = {
       dashboard: renderDashboard,
@@ -7269,6 +7390,7 @@ export default {
       } catch (err) {
         showToast("無法存取本機資料庫（請確認未開啟私密瀏覽模式）");
       }
+      registerOfflineShell();
     })();
   </script>
 </body>
