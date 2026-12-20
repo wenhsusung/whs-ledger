@@ -355,6 +355,93 @@
     }
     .btn-del-mini:hover { color: #dc2626; }
 
+    /* 交易明細頁（v3.3.7）：固定工具列、按月分組、點整列編輯 */
+    .tx-card { --tx-toolbar-h: 0px; }
+    .tx-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 6;
+      background: var(--surface);
+      margin: -16px -16px 8px;
+      padding: 12px 16px 8px;
+      border-bottom: 1px solid var(--border);
+      border-radius: var(--radius) var(--radius) 0 0;
+    }
+    .tx-toolbar .filter-pills { margin-bottom: 6px; padding-bottom: 2px; }
+    .tx-toolbar .form-group { margin-bottom: 0; }
+    .tx-period-pills .pill { padding: 4px 10px; font-size: 11.5px; }
+    .tx-period-pills .pill.active { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .tx-custom-range { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; color: var(--text-muted); }
+    .tx-custom-range[hidden] { display: none; }
+    .tx-custom-range input { flex: 1; min-width: 0; padding: 6px 8px; font-size: 13px; }
+    .tx-summary {
+      font-size: 12px;
+      color: var(--text-muted);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      line-height: 1.6;
+    }
+    .tx-summary:empty { display: none; }
+    .tx-sum-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .tx-sum-top strong { color: #0f172a; }
+    .tx-sum-vals { display: flex; gap: 4px 12px; flex-wrap: wrap; margin-top: 2px; }
+    .tx-sum-vals b { font-weight: 700; }
+    .tx-sum-note { font-size: 11px; color: #94a3b8; margin-top: 2px; }
+    .tx-link { background: none; border: none; color: #2563eb; font-size: 12px; font-weight: 600; cursor: pointer; padding: 2px 4px; }
+    .tx-month-head {
+      position: sticky;
+      top: var(--tx-toolbar-h, 0px);
+      z-index: 4;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 2px 8px;
+      flex-wrap: wrap;
+      margin: 0 -16px;
+      padding: 7px 16px;
+      background: #f1f5f9;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tx-month-head.static { cursor: default; }
+    .tx-month-head:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+    .tx-month-title { font-size: 13px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 6px; }
+    .tx-month-chev { display: inline-block; width: 12px; color: #64748b; font-size: 11px; }
+    .tx-month-stats { font-size: 11px; color: var(--text-muted); }
+    .tx-month + .tx-month { margin-top: -1px; }
+    .tx-row-tap { cursor: pointer; padding: 7px 0; contain-intrinsic-size: auto 48px; -webkit-tap-highlight-color: rgba(37, 99, 235, .08); }
+    .tx-row-tap .tx-title { line-height: 1.3; }
+    .tx-row-tap .tx-meta { line-height: 1.35; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tx-row-tap:active { background: #f8fafc; }
+    .tx-row-tap:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; border-radius: 6px; }
+    .tx-row-chev { color: #cbd5e1; font-size: 20px; line-height: 1; flex-shrink: 0; margin-left: -4px; }
+    .tx-empty { text-align: center; font-size: 12px; color: var(--text-muted); padding: 18px 8px; line-height: 1.8; }
+    .tx-empty .btn { margin-top: 6px; }
+    .tx-top-btn {
+      position: fixed;
+      right: calc(16px + env(safe-area-inset-right));
+      bottom: 90px;
+      z-index: 25;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: #2563eb;
+      font-size: 20px;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, .18);
+      cursor: pointer;
+    }
+    .tx-top-btn[hidden] { display: none; }
+
     /* Bottom Nav — 5 分頁固定於螢幕最下方邊界，iPad 寬螢幕置中對齊 */
     nav.bottom-nav {
       flex-shrink: 0;
@@ -1018,17 +1105,32 @@
 
     <!-- 4. 交易明細 Transactions -->
     <section id="view-transactions" class="view">
-      <div class="card">
-        <div class="filter-pills">
-          <button class="pill active" data-filter="ALL" onclick="setTxFilter('ALL', this)">全部紀錄</button>
-          <button class="pill" data-filter="CASH" onclick="setTxFilter('CASH', this)">日常收支</button>
-          <button class="pill" data-filter="TRANSFER" onclick="setTxFilter('TRANSFER', this)">跨幣別／轉帳</button>
-          <button class="pill" data-filter="TW_STOCK" onclick="setTxFilter('TW_STOCK', this)">🇹🇼 台股</button>
-          <button class="pill" data-filter="US_STOCK" onclick="setTxFilter('US_STOCK', this)">🇺🇸 美股複委託</button>
+      <div class="card tx-card">
+        <div class="tx-toolbar" id="tx-toolbar">
+          <div class="filter-pills">
+            <button class="pill active" data-filter="ALL" onclick="setTxFilter('ALL', this)">全部紀錄</button>
+            <button class="pill" data-filter="CASH" onclick="setTxFilter('CASH', this)">日常收支</button>
+            <button class="pill" data-filter="TRANSFER" onclick="setTxFilter('TRANSFER', this)">跨幣別／轉帳</button>
+            <button class="pill" data-filter="TW_STOCK" onclick="setTxFilter('TW_STOCK', this)">🇹🇼 台股</button>
+            <button class="pill" data-filter="US_STOCK" onclick="setTxFilter('US_STOCK', this)">🇺🇸 美股複委託</button>
+          </div>
+          <div class="filter-pills tx-period-pills">
+            <button class="pill active" data-period="MONTH" onclick="setTxPeriod('MONTH')">本月</button>
+            <button class="pill" data-period="3M" onclick="setTxPeriod('3M')">近 3 個月</button>
+            <button class="pill" data-period="YEAR" onclick="setTxPeriod('YEAR')">今年</button>
+            <button class="pill" data-period="ALL" onclick="setTxPeriod('ALL')">全部</button>
+            <button class="pill" data-period="CUSTOM" onclick="setTxPeriod('CUSTOM')">自訂</button>
+          </div>
+          <div class="tx-custom-range" id="tx-custom-range" hidden>
+            <input type="date" id="tx-from" aria-label="起始日期" onchange="onTxCustomRangeChange()" />
+            <span>～</span>
+            <input type="date" id="tx-to" aria-label="結束日期" onchange="onTxCustomRangeChange()" />
+          </div>
+          <div class="form-group">
+            <input type="text" id="tx-search" placeholder="搜尋股號、分類、帳戶或備註..." oninput="onTxSearchInput()" />
+          </div>
         </div>
-        <div class="form-group" style="margin-bottom:10px;">
-          <input type="text" id="tx-search" placeholder="搜尋股號、分類、帳戶或備註..." oninput="onTxSearchInput()" />
-        </div>
+        <div id="tx-summary" class="tx-summary"></div>
         <div id="tx-full-list"></div>
       </div>
     </section>
@@ -1042,7 +1144,7 @@
             <div>
               <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
               <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.6</strong>（支援台股＋台北富邦美股複委託）
+                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.7</strong>（支援台股＋台北富邦美股複委託）
               </div>
             </div>
           </div>
@@ -1292,11 +1394,13 @@
       </div>
 
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.3.6</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.3.7</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
   </div>
+
+  <button type="button" id="tx-top-btn" class="tx-top-btn" hidden aria-label="回到頂端" title="回到頂端" onclick="scrollTxTop()">↑</button>
 
   <nav class="bottom-nav">
     <div class="bottom-nav-inner">
@@ -1396,6 +1500,7 @@
           <input type="text" id="cash-note" placeholder="輸入消費明細或換匯說明..." />
         </div>
         <div style="display:flex;gap:8px;">
+          <button type="button" id="cash-delete-btn" class="btn btn-danger" style="display:none;flex:1;justify-content:center;padding:11px;" onclick="deleteEditingEntry()">🗑️ 刪除</button>
           <button type="button" id="cash-cancel-btn" class="btn" style="display:none;flex:1;justify-content:center;padding:11px;" onclick="closeEntryModal()">取消</button>
           <button type="submit" id="cash-submit-btn" class="btn btn-primary" style="flex:2;width:100%;justify-content:center;padding:11px;font-size:14px;">儲存紀錄</button>
         </div>
@@ -1490,6 +1595,7 @@
           <input type="text" id="stk-note" placeholder="例如：富邦複委託定期定額 / 季配息" />
         </div>
         <div style="display:flex;gap:8px;">
+          <button type="button" id="stk-delete-btn" class="btn btn-danger" style="display:none;flex:1;justify-content:center;padding:11px;" onclick="deleteEditingEntry()">🗑️ 刪除</button>
           <button type="button" id="stk-cancel-btn" class="btn" style="display:none;flex:1;justify-content:center;padding:11px;" onclick="closeEntryModal()">取消</button>
           <button type="submit" id="stk-submit-btn" class="btn btn-primary" style="flex:2;width:100%;justify-content:center;padding:11px;font-size:14px;">確認寫入投資帳本</button>
         </div>
@@ -1699,7 +1805,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.3.6";
+    const APP_VERSION = "v3.3.7";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -2547,8 +2653,15 @@ export default {
     let dirtyViews = { dashboard: true, portfolio: true, trends: true, transactions: true, settings: true };
     let workerCodeRendered = false;
     let txSearchTimer = null;
-    const TX_PAGE_SIZE = 100;
-    let txVisibleLimit = TX_PAGE_SIZE;
+    const TX_MONTH_PAGE = 12;               // 交易明細一次顯示的月份數
+    let txVisibleMonths = TX_MONTH_PAGE;
+    let currentTxPeriod = "MONTH";          // MONTH | 3M | YEAR | ALL | CUSTOM（每次開啟 App 預設為本月）
+    let txCustomFrom = "";
+    let txCustomTo = "";
+    let txMonthOpen = {};                   // 使用者手動展開／收合的月份（只記在這次開啟期間）
+    let txSearchOpen = {};                  // 搜尋時的展開狀態（關鍵字變更即重設）
+    let txSearchOpenKw = "";
+    let txLastGroupKeys = [];
     const SNAP_PAGE_SIZE = 36;
     let snapVisibleLimit = SNAP_PAGE_SIZE;
     const MAX_TREND_CHART_POINTS = 90;
@@ -3272,7 +3385,10 @@ export default {
             title: `${tx.category}${tx.note ? " — " + tx.note : ""}`,
             sub: `${tx.date} • ${acc ? acc.name : "未知帳戶"}`,
             amtText: `${isExp ? "-" : "+"}${fmtMoney(tx.amount, cur)}`,
-            amtColor: isExp ? "#dc2626" : "#16a34a"
+            amtColor: isExp ? "#dc2626" : "#16a34a",
+            cashType: isExp ? "EXPENSE" : "INCOME",
+            amount: Number(tx.amount) || 0,
+            currency: cur
           });
         }
       });
@@ -3829,88 +3945,330 @@ export default {
       }, 1000);
     }
 
-    // 交易明細頁（分段載入，確保累積數千筆後開啟與搜尋依然秒開）
+    // ================= 交易明細頁（v3.3.7：期間篩選＋按月分組＋點整列編輯） =================
     function setTxFilter(filter, btn) {
       currentTxFilter = filter;
-      txVisibleLimit = TX_PAGE_SIZE;
+      txVisibleMonths = TX_MONTH_PAGE;
       document.querySelectorAll("[data-filter]").forEach(p => p.classList.remove("active"));
       btn.classList.add("active");
+      renderTransactions();
+      scrollTxListToTop();
+    }
+
+    function setTxPeriod(period) {
+      currentTxPeriod = period;
+      txVisibleMonths = TX_MONTH_PAGE;
+      if (period === "CUSTOM" && !txCustomFrom && !txCustomTo) {
+        txCustomFrom = todayStr().slice(0, 8) + "01";
+        txCustomTo = todayStr();
+      }
+      renderTransactions();
+      scrollTxListToTop();
+    }
+
+    function onTxCustomRangeChange() {
+      txCustomFrom = document.getElementById("tx-from").value || "";
+      txCustomTo = document.getElementById("tx-to").value || "";
+      txVisibleMonths = TX_MONTH_PAGE;
       renderTransactions();
     }
 
     function onTxSearchInput() {
-      txVisibleLimit = TX_PAGE_SIZE;
+      txVisibleMonths = TX_MONTH_PAGE;
       clearTimeout(txSearchTimer);
-      txSearchTimer = setTimeout(renderTransactions, 80);
+      txSearchTimer = setTimeout(() => { renderTransactions(); scrollTxListToTop(); }, 80);
     }
 
-    function loadMoreTransactions(step = TX_PAGE_SIZE) {
-      txVisibleLimit += step;
+    function loadMoreTxMonths() {
+      txVisibleMonths += TX_MONTH_PAGE;
       renderTransactions();
     }
 
-    function showAllTransactions() {
-      txVisibleLimit = Number.MAX_SAFE_INTEGER;
+    function getTxOpenMap(kw) {
+      if (kw !== txSearchOpenKw) {
+        txSearchOpen = {};
+        txSearchOpenKw = kw;
+      }
+      return kw ? txSearchOpen : txMonthOpen;
+    }
+
+    function toggleTxMonth(ym, wasOpen) {
+      const kw = (document.getElementById("tx-search").value || "").trim().toLowerCase();
+      getTxOpenMap(kw)[ym] = !wasOpen;
       renderTransactions();
+      if (wasOpen) {
+        // 在月份中段收合時，把該月標題拉回工具列下方，避免畫面跳到別的月份
+        const scroller = document.getElementById("app-scroll");
+        const head = Array.from(document.querySelectorAll("#tx-full-list .tx-month-head")).find(h => h.dataset.ym === ym);
+        const toolbar = document.getElementById("tx-toolbar");
+        if (scroller && head && toolbar) {
+          const diff = head.getBoundingClientRect().top - toolbar.getBoundingClientRect().bottom;
+          if (diff < 0) scroller.scrollTop += diff;
+        }
+      }
+    }
+
+    function setAllTxMonths(open) {
+      const kw = (document.getElementById("tx-search").value || "").trim().toLowerCase();
+      const map = getTxOpenMap(kw);
+      txLastGroupKeys.forEach(ym => { map[ym] = open; });
+      renderTransactions();
+      if (!open) scrollTxListToTop();
+    }
+
+    function txRowKey(ev, el) {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        el.click();
+      }
+    }
+
+    function getTxPeriodRange() {
+      const t = todayStr();
+      const y = Number(t.slice(0, 4));
+      const m = Number(t.slice(5, 7));
+      const pad = n => String(n).padStart(2, "0");
+      switch (currentTxPeriod) {
+        case "MONTH":
+          return { from: `${y}-${pad(m)}-01`, to: `${y}-${pad(m)}-31`, label: "本月", hint: `${y} 年 ${m} 月` };
+        case "3M": {
+          let sy = y, sm = m - 2;
+          if (sm < 1) { sm += 12; sy -= 1; }
+          return { from: `${sy}-${pad(sm)}-01`, to: `${y}-${pad(m)}-31`, label: "近 3 個月", hint: `${sy}/${pad(sm)} ～ ${y}/${pad(m)}` };
+        }
+        case "YEAR":
+          return { from: `${y}-01-01`, to: `${y}-12-31`, label: "今年", hint: `${y} 年` };
+        case "CUSTOM": {
+          let f = txCustomFrom, e = txCustomTo;
+          if (f && e && f > e) [f, e] = [e, f];
+          return { from: f || "", to: e || "", label: "自訂期間", hint: `${f || "最早"} ～ ${e || "最新"}` };
+        }
+        default:
+          return { from: "", to: "", label: "全部期間", hint: "" };
+      }
+    }
+
+    function sumTxCashTotals(items) {
+      const totals = {};
+      for (const it of items) {
+        if (it.kind !== "CASH") continue;
+        const cur = it.currency || "TWD";
+        const b = totals[cur] || (totals[cur] = { inc: 0, exp: 0, n: 0 });
+        if (it.cashType === "EXPENSE") b.exp += Number(it.amount) || 0;
+        else b.inc += Number(it.amount) || 0;
+        b.n++;
+      }
+      return totals;
+    }
+
+    // 台幣與美元分開列示，不以匯率混算
+    function fmtTxCurList(totals, pick, showSign = false) {
+      const curs = Object.keys(totals).sort((a, b) => (a === "TWD" ? -1 : b === "TWD" ? 1 : a.localeCompare(b)));
+      const nonZero = curs.filter(c => Math.abs(pick(totals[c])) >= 0.005);
+      if (!nonZero.length) return fmtMoney(0, curs[0] || "TWD");
+      return nonZero.map(c => fmtMoney(pick(totals[c]), c, showSign)).join(" / ");
+    }
+
+    function fmtTxMonthLabel(ym) {
+      if (!/^\d{4}-\d{2}$/.test(ym)) return "日期未填";
+      return `${ym.slice(0, 4)} 年 ${Number(ym.slice(5, 7))} 月`;
+    }
+
+    function fmtTxDay(dateStr) {
+      const mt = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr || ""));
+      if (!mt) return String(dateStr || "");
+      const wd = "日一二三四五六"[new Date(Number(mt[1]), Number(mt[2]) - 1, Number(mt[3])).getDay()];
+      return `${mt[2]}/${mt[3]}（${wd}）`;
+    }
+
+    function renderTxRow(item) {
+      const sub = item.date && item.sub.startsWith(item.date)
+        ? fmtTxDay(item.date) + item.sub.slice(item.date.length)
+        : item.sub;
+      return `
+        <div class="tx-item tx-row-tap" role="button" tabindex="0" title="點一下編輯或刪除" onclick="openEditEntryModal(${jsArg(item.store)}, ${jsArg(item.rawId)}, false)" onkeydown="txRowKey(event, this)">
+          <div class="tx-main">
+            <div class="tx-title">${escHtml(item.title)}</div>
+            <div class="tx-meta">${escHtml(sub)}</div>
+          </div>
+          <div class="tx-right">
+            <div class="tx-amt" style="color:${item.amtColor}">${item.amtText}</div>
+          </div>
+          <span class="tx-row-chev" aria-hidden="true">›</span>
+        </div>`;
     }
 
     function renderTransactions() {
       dirtyViews.transactions = false;
-      const kw = (document.getElementById("tx-search").value || "").trim().toLowerCase();
-      let items = getUnifiedTimeline();
-      if (currentTxFilter !== "ALL") {
-        items = items.filter(i => i.kind === currentTxFilter);
-      }
-      if (kw) {
-        items = items.filter(i => i.title.toLowerCase().includes(kw) || i.sub.toLowerCase().includes(kw));
-      }
-      const el = document.getElementById("tx-full-list");
-      const total = items.length;
-      if (!total) {
-        el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:16px;">無符合條件的交易紀錄</div>`;
+      const searchEl = document.getElementById("tx-search");
+      const rawKw = (searchEl.value || "").trim();
+      const kw = rawKw.toLowerCase();
+      syncTxToolbarUI();
+
+      const range = getTxPeriodRange();
+      const kindOk = i => currentTxFilter === "ALL" || i.kind === currentTxFilter;
+      const kwOk = i => !kw || i.title.toLowerCase().includes(kw) || i.sub.toLowerCase().includes(kw);
+      const inRange = i => {
+        const d = String(i.date || "");
+        return (!range.from || d >= range.from) && (!range.to || d <= range.to);
+      };
+      const all = getUnifiedTimeline();
+      const items = all.filter(i => kindOk(i) && inRange(i) && kwOk(i));
+      const listEl = document.getElementById("tx-full-list");
+      const sumEl = document.getElementById("tx-summary");
+
+      if (!items.length) {
+        txLastGroupKeys = [];
+        sumEl.innerHTML = "";
+        const elsewhere = (range.from || range.to) ? all.filter(i => kindOk(i) && kwOk(i)).length : 0;
+        const what = kw ? `符合「${escHtml(rawKw)}」的紀錄` : "符合條件的紀錄";
+        listEl.innerHTML = elsewhere > 0
+          ? `<div class="tx-empty">${escHtml(range.label)}沒有${what}<br><button type="button" class="btn" onclick="setTxPeriod('ALL')">查看全部期間（${FMT_INT.format(elsewhere)} 筆）</button></div>`
+          : `<div class="tx-empty">${kw ? `沒有${what}` : "尚無符合條件的交易紀錄"}</div>`;
+        updateTxToolbarOffset();
         return;
       }
 
-      const visibleCount = Math.min(total, txVisibleLimit);
-      const visibleItems = visibleCount < total ? items.slice(0, visibleCount) : items;
-      const remaining = total - visibleCount;
+      // 依月份分組（時間軸已由新到舊排序）
+      const groupMap = new Map();
+      for (const it of items) {
+        const d = String(it.date || "");
+        const ym = /^\d{4}-\d{2}/.test(d) ? d.slice(0, 7) : "unknown";
+        if (!groupMap.has(ym)) groupMap.set(ym, []);
+        groupMap.get(ym).push(it);
+      }
+      const groups = Array.from(groupMap, ([ym, list]) => ({ ym, list }));
+      txLastGroupKeys = groups.map(g => g.ym);
 
-      const countBar = total > TX_PAGE_SIZE
-        ? `<div class="list-count-note"><span>顯示最新 ${FMT_INT.format(visibleCount)} / 共 ${FMT_INT.format(total)} 筆紀錄</span>${remaining > 0 ? '<span>向下滑動可載入更早紀錄</span>' : '<span>已全部顯示</span>'}</div>`
-        : "";
+      // 摘要列：篩選結果的收支合計（只計日常收支；轉帳與股票交易不計入）
+      const totals = sumTxCashTotals(items);
+      const hasCash = Object.keys(totals).length > 0;
+      const hasNonCash = items.some(i => i.kind !== "CASH");
+      const multi = groups.length > 1;
+      let sumHtml = `<div class="tx-sum-top"><span><strong>${escHtml(range.label)}</strong>${range.hint ? `（${escHtml(range.hint)}）` : ""}｜共 ${FMT_INT.format(items.length)} 筆</span>`;
+      if (multi) {
+        sumHtml += `<span><button type="button" class="tx-link" onclick="setAllTxMonths(true)">全部展開</button><button type="button" class="tx-link" onclick="setAllTxMonths(false)">全部收合</button></span>`;
+      }
+      sumHtml += `</div>`;
+      if (hasCash) {
+        sumHtml += `<div class="tx-sum-vals">
+          <span>收入 <b style="color:#16a34a;">${fmtTxCurList(totals, b => b.inc)}</b></span>
+          <span>支出 <b style="color:#dc2626;">${fmtTxCurList(totals, b => b.exp)}</b></span>
+          <span>結餘 <b style="color:#0f172a;">${fmtTxCurList(totals, b => b.inc - b.exp, true)}</b></span>
+        </div>`;
+        if (hasNonCash) sumHtml += `<div class="tx-sum-note">※ 收支合計不含轉帳與股票交易</div>`;
+      } else {
+        sumHtml += `<div class="tx-sum-note">此篩選結果沒有日常收支（轉帳與股票交易不計入收支合計）</div>`;
+      }
+      sumEl.innerHTML = sumHtml;
 
-      const rowsHtml = visibleItems.map(item => `
-        <div class="tx-item">
-          <div class="tx-main">
-            <div class="tx-title">${escHtml(item.title)}</div>
-            <div class="tx-meta">${escHtml(item.sub)}</div>
-          </div>
-          <div class="tx-right">
-            <div class="tx-amt" style="color:${item.amtColor}">${item.amtText}</div>
-            <div class="tx-actions">
-              <button type="button" class="btn-edit-mini" onclick="openEditEntryModal(${jsArg(item.store)}, ${jsArg(item.rawId)}, false)">✎ 編輯</button>
-              <button type="button" class="btn-del-mini" onclick="deleteRecord(${jsArg(item.store)}, ${jsArg(item.rawId)}, false)">刪除</button>
+      // 月份區塊
+      const curYm = todayStr().slice(0, 7);
+      const openMap = getTxOpenMap(kw);
+      const visibleGroups = groups.slice(0, txVisibleMonths);
+      const html = visibleGroups.map((g, idx) => {
+        let open;
+        if (!multi) open = true;
+        else if (Object.prototype.hasOwnProperty.call(openMap, g.ym)) open = openMap[g.ym];
+        else open = kw ? true : (g.ym === curYm || idx === 0);
+
+        const mt = sumTxCashTotals(g.list);
+        const statParts = [];
+        if (Object.keys(mt).length) {
+          statParts.push(`<span style="color:#16a34a;">收 ${fmtTxCurList(mt, b => b.inc)}</span>`);
+          statParts.push(`<span style="color:#dc2626;">支 ${fmtTxCurList(mt, b => b.exp)}</span>`);
+        }
+        statParts.push(`${FMT_INT.format(g.list.length)} 筆`);
+        const headAttrs = multi
+          ? `role="button" tabindex="0" aria-expanded="${open}" onclick="toggleTxMonth(${jsArg(g.ym)}, ${open})" onkeydown="txRowKey(event, this)"`
+          : "";
+        return `
+          <section class="tx-month">
+            <div class="tx-month-head${multi ? "" : " static"}" data-ym="${escHtml(g.ym)}" ${headAttrs}>
+              <span class="tx-month-title">${multi ? `<span class="tx-month-chev">${open ? "▾" : "▸"}</span>` : ""}${escHtml(fmtTxMonthLabel(g.ym))}</span>
+              <span class="tx-month-stats">${statParts.join("　")}</span>
             </div>
-          </div>
-        </div>
-      `).join("");
+            ${open ? `<div class="tx-month-body">${g.list.map(renderTxRow).join("")}</div>` : ""}
+          </section>`;
+      }).join("");
 
       let pagerHtml = "";
-      if (remaining > 0) {
-        const nextBatch = Math.min(TX_PAGE_SIZE, remaining);
-        const showAllBtn = remaining <= 500
-          ? `<button type="button" class="btn" onclick="showAllTransactions()">全部展開</button>`
-          : "";
+      const restGroups = groups.slice(visibleGroups.length);
+      if (restGroups.length) {
+        const restCount = restGroups.reduce((n, g) => n + g.list.length, 0);
+        const next = Math.min(TX_MONTH_PAGE, restGroups.length);
         pagerHtml = `
           <div class="list-pager-bar">
-            <button type="button" class="btn btn-primary" onclick="loadMoreTransactions(${TX_PAGE_SIZE})">載入更多（再顯示 ${nextBatch} 筆，剩餘 ${FMT_INT.format(remaining)} 筆）</button>
-            ${showAllBtn}
-          </div>
-        `;
+            <button type="button" class="btn btn-primary" onclick="loadMoreTxMonths()">載入更早的 ${next} 個月（尚有 ${FMT_INT.format(restGroups.length)} 個月、${FMT_INT.format(restCount)} 筆）</button>
+          </div>`;
       }
 
-      el.innerHTML = countBar + rowsHtml + pagerHtml;
+      listEl.innerHTML = html + pagerHtml;
+      updateTxToolbarOffset();
     }
+
+    function syncTxToolbarUI() {
+      document.querySelectorAll("[data-period]").forEach(p => p.classList.toggle("active", p.dataset.period === currentTxPeriod));
+      const box = document.getElementById("tx-custom-range");
+      if (box) box.hidden = currentTxPeriod !== "CUSTOM";
+      const fromEl = document.getElementById("tx-from");
+      const toEl = document.getElementById("tx-to");
+      if (fromEl && document.activeElement !== fromEl) fromEl.value = txCustomFrom;
+      if (toEl && document.activeElement !== toEl) toEl.value = txCustomTo;
+    }
+
+    // 月份標題固定在工具列正下方：量測工具列高度寫入 CSS 變數
+    function updateTxToolbarOffset() {
+      const toolbar = document.getElementById("tx-toolbar");
+      const card = toolbar && toolbar.closest(".tx-card");
+      if (!toolbar || !card) return;
+      const h = toolbar.offsetHeight;
+      if (h > 0) card.style.setProperty("--tx-toolbar-h", `${h}px`);
+    }
+
+    // 篩選條件改變時，若已捲到清單中段，就回到清單開頭
+    function scrollTxListToTop() {
+      const scroller = document.getElementById("app-scroll");
+      const card = document.querySelector("#view-transactions .tx-card");
+      if (!scroller || !card || currentActiveView !== "transactions") return;
+      const cardTop = card.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+      if (scroller.scrollTop > cardTop) scroller.scrollTop = cardTop;
+    }
+
+    function scrollTxTop() {
+      const scroller = document.getElementById("app-scroll");
+      if (!scroller) return;
+      try { scroller.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) { scroller.scrollTop = 0; }
+    }
+
+    function updateTxTopBtn() {
+      const btn = document.getElementById("tx-top-btn");
+      const scroller = document.getElementById("app-scroll");
+      if (!btn || !scroller) return;
+      const show = currentActiveView === "transactions" && scroller.scrollTop > 700;
+      if (show) {
+        const nav = document.querySelector("nav.bottom-nav");
+        btn.style.bottom = `${(nav ? nav.offsetHeight : 64) + 14}px`;
+      }
+      if (btn.hidden === show) btn.hidden = !show;
+    }
+
+    (function initTxEnhancements() {
+      const init = () => {
+        const scroller = document.getElementById("app-scroll");
+        let ticking = false;
+        if (scroller) {
+          scroller.addEventListener("scroll", () => {
+            if (ticking) return;
+            ticking = true;
+            requestAnimationFrame(() => { ticking = false; updateTxTopBtn(); });
+          }, { passive: true });
+        }
+        window.addEventListener("resize", () => { updateTxToolbarOffset(); updateTxTopBtn(); });
+      };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+      else init();
+    })();
 
     async function deleteRecord(store, id, closeDetail) {
       let confirmMsg = "確定要刪除這筆紀錄嗎？相關帳戶餘額與庫存將會自動重算。";
@@ -3926,7 +4284,7 @@ export default {
           }
         }
       }
-      if (!confirm(confirmMsg)) return;
+      if (!confirm(confirmMsg)) return false;
       const ts = nowIso();
       const targetList = store === "cash_transactions" ? state.allCashTransactions : state.allStockTrades;
       const existing = targetList.find(x => x.id === id);
@@ -3944,6 +4302,15 @@ export default {
       markDirtyAndScheduleSync();
       refreshAllViews();
       showToast("已刪除紀錄並重算帳務");
+      return true;
+    }
+
+    // 編輯視窗內的刪除（交易明細改為點整列開啟編輯後，刪除移到這裡）
+    async function deleteEditingEntry() {
+      if (!editingEntry) return;
+      const { store, id } = editingEntry;
+      const done = await deleteRecord(store, id, false);
+      if (done) closeEntryModal();
     }
 
     // 記一筆 / 編輯紀錄 Modal 控制
@@ -3966,6 +4333,8 @@ export default {
       document.getElementById("stk-submit-btn").textContent = isEdit ? "💾 儲存修改" : "確認寫入投資帳本";
       document.getElementById("cash-cancel-btn").style.display = isEdit ? "inline-flex" : "none";
       document.getElementById("stk-cancel-btn").style.display = isEdit ? "inline-flex" : "none";
+      document.getElementById("cash-delete-btn").style.display = isEdit ? "inline-flex" : "none";
+      document.getElementById("stk-delete-btn").style.display = isEdit ? "inline-flex" : "none";
 
       // 編輯模式鎖定資料表大類（日常收支/轉帳 彼此可互轉；台美股投資 可切換台美股與交易類型）
       document.querySelectorAll(".form-tab").forEach(btn => {
@@ -7700,6 +8069,8 @@ export default {
       if (scroller && scroller.scrollTop !== 0) {
         scroller.scrollTop = 0;
       }
+      updateTxTopBtn();
+      if (viewName === "transactions") updateTxToolbarOffset();
     }
 
     // 僅重繪目前可見分頁，其餘隱藏分頁標記髒狀態待切入時再按需渲染（大幅減少背景同步與記帳卡頓）
