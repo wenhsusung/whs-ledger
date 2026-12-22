@@ -315,6 +315,17 @@
     }
     .metric-lbl { color: var(--text-muted); font-size: 11px; }
     .metric-val { font-weight: 700; margin-top: 2px; }
+    .quote-stamp { font-size: 10px; font-weight: 500; color: var(--text-muted); margin-top: 1px; white-space: nowrap; }
+    .quote-stamp.stale { color: #dc2626; font-weight: 700; }
+    .quote-health { font-size: 11px; line-height: 1.55; margin-top: 4px; color: #b45309; }
+    .quote-health:empty { display: none; }
+    .quote-health div + div { margin-top: 2px; }
+    .worker-diag { font-size: 12px; color: #475569; background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; line-height: 1.6; }
+    .worker-diag:empty { display: none; }
+    .worker-diag table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+    .worker-diag td { padding: 2px 0; vertical-align: top; }
+    .worker-diag td:first-child { white-space: nowrap; padding-right: 10px; }
+    .worker-diag td:last-child { text-align: right; }
     .price-editable {
       border-bottom: 1px dashed #2563eb;
       color: #2563eb;
@@ -994,6 +1005,7 @@
             行情狀態：<span id="quote-status-badge" class="badge badge-gray">離線手動</span>
           </div>
           <div id="quote-updated-at" style="font-size:11px;color:var(--text-muted);margin-top:2px;">尚未同步最新報價</div>
+          <div id="quote-health" class="quote-health"></div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button id="btn-sync-quotes" class="btn btn-primary" onclick="syncLiveQuotes()">🔄 同步台美股與匯率</button>
@@ -1148,7 +1160,7 @@
             <div>
               <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
               <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.8</strong>（支援台股＋台北富邦美股複委託）
+                目前版本：<strong id="app-version-top" style="color:#0f172a;">v3.3.9</strong>（支援台股＋台北富邦美股複委託）
               </div>
             </div>
           </div>
@@ -1367,6 +1379,7 @@
           <label>你的 Cloudflare Worker 網址（僅存於本機，不上傳 GitHub）</label>
           <input type="url" id="set-worker-url" placeholder="https://stock-proxy.你的帳號.workers.dev" />
         </div>
+        <div id="worker-diag" class="worker-diag"></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <button class="btn btn-primary" onclick="saveWorkerUrl()">💾 儲存 Worker 網址</button>
           <button class="btn" onclick="copyWorkerCode()">📋 複製最新版 worker.js 程式碼</button>
@@ -1398,7 +1411,7 @@
       </div>
 
       <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.3.8</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.3.9</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -1809,12 +1822,20 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.3.8";
+    const APP_VERSION = "v3.3.9";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
- * 智慧記帳本 — 無狀態台股＋美股＋匯率報價轉發器 (Cloudflare Worker v2.3.0)
+ * 智慧記帳本 — 無狀態台股＋美股＋匯率報價轉發器 (Cloudflare Worker v2.4.0)
  * -------------------------------------------------------------------------
+ * v2.4.0（修正「同步後仍是舊報價」）：
+ * - 盤中若證交所即時 MIS 沒有回應（逾時、被擋），舊版只會拿到「前一交易日」的收盤表，
+ *   且不會啟動 Yahoo 備援；現在平日 09:00 後只要報價日期不是今天，就會改查 Yahoo 比對。
+ * - MIS 網址加上時間戳記參數，避免任何中間快取回傳舊資料。
+ * - 子請求預算控管（Cloudflare 免費方案每次請求的子請求數有上限）：用完時明確回報，不再默默失敗。
+ * - 回傳 diag（各資料來源成功／失敗次數與最後錯誤）、missing（未取得報價的代號）、
+ *   twTradingHours（是否為台股盤中時段）與每檔報價的 asOf（報價時間），方便前端標示舊報價。
+ *
  * v2.3.0：
  * - 國定假日／颱風假休市日：MIS 資料日期不是今天時不再視為「盤中即時」，twMarketStatus 也不會誤報 LIVE。
  * - 昨收 prevClose 改由日 K 收盤陣列推算（舊版 range=2d 的 chartPreviousClose 實為「前兩日」收盤）。
@@ -1834,7 +1855,7 @@
  *    USD/TWD 雙重匯率備援、全管線並行與逾時防呆。
  */
 
-const WORKER_VERSION = "2.3.0";
+const WORKER_VERSION = "2.4.0";
 
 // 選用：設定存取金鑰後，前端 Worker 網址需加上 ?key=你的金鑰 才能呼叫（留空則不檢查）
 const ACCESS_KEY = "";
@@ -1850,6 +1871,9 @@ const CORS_HEADERS = {
 const MAX_TW_SYMBOLS = 40;
 const MAX_US_SYMBOLS = 30;
 const MIS_BATCH_SIZE = 20;
+// 每次請求最多發出的子請求數。Cloudflare 免費方案每次請求的子請求有上限（官方文件記載為 50），
+// 保留少量餘裕；若你使用付費方案，可視需要調高。
+const SUBREQUEST_BUDGET = 45;
 
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -1912,6 +1936,59 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = 6500) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/**
+ * 子請求預算與各資料來源的成功／失敗統計（每次請求各自一份，不跨請求共用）
+ */
+function createBudget(limit = SUBREQUEST_BUDGET) {
+  return { used: 0, limit, sources: {} };
+}
+
+function noteSource(budget, tag, ok, detail) {
+  if (!budget) return;
+  const s = budget.sources[tag] || (budget.sources[tag] = { ok: 0, fail: 0, last: "" });
+  if (ok) {
+    s.ok++;
+  } else {
+    s.fail++;
+    s.last = detail || "ERROR";
+  }
+}
+
+// HTTP 200 但內容不是預期格式（例如被防爬蟲擋下而回傳 HTML 頁面）
+function markBad(budget, tag, reason = "BAD_FORMAT") {
+  if (!budget) return;
+  const s = budget.sources[tag];
+  if (s && s.ok > 0) s.ok--;
+  noteSource(budget, tag, false, reason);
+}
+
+function budgetLeft(budget) {
+  return budget ? budget.limit - budget.used : Infinity;
+}
+
+async function trackedFetch(budget, tag, url, options = {}, timeoutMs = 6500) {
+  if (budget && budget.used >= budget.limit) {
+    noteSource(budget, tag, false, "SUBREQ_LIMIT");
+    throw new Error("SUBREQ_LIMIT");
+  }
+  if (budget) budget.used++;
+  try {
+    const resp = await fetchWithTimeout(url, options, timeoutMs);
+    noteSource(budget, tag, resp.ok, \`HTTP \${resp.status}\`);
+    return resp;
+  } catch (e) {
+    noteSource(budget, tag, false, e && e.name === "AbortError" ? "TIMEOUT" : "NETWORK");
+    throw e;
+  }
+}
+
+function epochToIso(value, unitMs = false) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return "";
+  const d = new Date(unitMs ? n : n * 1000);
+  return Number.isNaN(d.getTime()) ? "" : d.toISOString();
 }
 
 /**
@@ -2005,7 +2082,7 @@ function mergeTwQuotes(baseMap, incomingMap) {
 /**
  * 來源 A：證交所即時 MIS（盤中即時價；收盤後全晚保留當日最終成交價 z 與日期 d）
  */
-async function fetchTwMisQuotes(symbols, isTwTradingHours, todayYmd = "") {
+async function fetchTwMisQuotes(symbols, isTwTradingHours, todayYmd = "", budget = null) {
   if (!symbols.length) return {};
   const result = {};
 
@@ -2015,10 +2092,12 @@ async function fetchTwMisQuotes(symbols, isTwTradingHours, todayYmd = "") {
     for (const sym of batch) {
       channels.push(\`tse_\${sym}.tw\`, \`otc_\${sym}.tw\`);
     }
-    const url = \`https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=\${encodeURIComponent(channels.join("|"))}&json=1&delay=0\`;
+    const url = \`https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=\${encodeURIComponent(channels.join("|"))}&json=1&delay=0&_=\${Date.now()}\`;
 
     try {
-      const resp = await fetchWithTimeout(
+      const resp = await trackedFetch(
+        budget,
+        "MIS",
         url,
         {
           headers: {
@@ -2030,7 +2109,10 @@ async function fetchTwMisQuotes(symbols, isTwTradingHours, todayYmd = "") {
       );
       if (!resp.ok) continue;
       const data = await resp.json();
-      if (!Array.isArray(data?.msgArray)) continue;
+      if (!Array.isArray(data?.msgArray)) {
+        markBad(budget, "MIS");
+        continue;
+      }
 
       for (const item of data.msgArray) {
         const code = String(item?.c || "").trim().toUpperCase();
@@ -2088,6 +2170,7 @@ async function fetchTwMisQuotes(symbols, isTwTradingHours, todayYmd = "") {
           name: String(item.n || code).trim(),
           market: item.ex === "otc" ? "OTC" : "TSE",
           tradeDate,
+          asOf: epochToIso(item.tlong, true),
           source: \`MIS:\${quoteType}\`,
           _priority: priority
         };
@@ -2096,7 +2179,9 @@ async function fetchTwMisQuotes(symbols, isTwTradingHours, todayYmd = "") {
           result[code] = candidate;
         }
       }
-    } catch (e) {}
+    } catch (e) {
+      if (e && e.name === "SyntaxError") markBad(budget, "MIS");
+    }
   }
 
   return result;
@@ -2105,13 +2190,15 @@ async function fetchTwMisQuotes(symbols, isTwTradingHours, todayYmd = "") {
 /**
  * 來源 B：證交所主站 www.twse.com.tw 收盤行情（盤後即時更新，不像 openapi 主機慢半天）
  */
-async function fetchTwseMainClose(symbols) {
+async function fetchTwseMainClose(symbols, budget = null) {
   if (!symbols.length) return {};
   const targetSet = new Set(symbols);
   const result = {};
 
   try {
-    const resp = await fetchWithTimeout(
+    const resp = await trackedFetch(
+      budget,
+      "TWSE_WWW",
       "https://www.twse.com.tw/exchangeReport/STOCK_DAY_ALL?response=json",
       {
         headers: {
@@ -2125,6 +2212,7 @@ async function fetchTwseMainClose(symbols) {
     if (!resp.ok) return {};
     const json = await resp.json();
     if (json?.stat !== "OK" || !Array.isArray(json?.data) || !Array.isArray(json?.fields)) {
+      markBad(budget, "TWSE_WWW", "NO_DATA");
       return {};
     }
 
@@ -2154,7 +2242,9 @@ async function fetchTwseMainClose(symbols) {
         _priority: 95
       };
     }
-  } catch (e) {}
+  } catch (e) {
+    if (e && e.name === "SyntaxError") markBad(budget, "TWSE_WWW");
+  }
 
   return result;
 }
@@ -2162,14 +2252,16 @@ async function fetchTwseMainClose(symbols) {
 /**
  * 來源 C：TWSE / TPEx OpenAPI（主要用於補齊上櫃股票／債券 ETF，並帶入實際 Date 供日期比對）
  */
-async function fetchTwOpenApiClose(symbols) {
+async function fetchTwOpenApiClose(symbols, budget = null) {
   if (!symbols.length) return {};
   const targetSet = new Set(symbols);
   const result = {};
 
   // C1. 上櫃股票與債券 ETF（如 00679B、00687B、00937B）
   try {
-    const tpexResp = await fetchWithTimeout(
+    const tpexResp = await trackedFetch(
+      budget,
+      "TPEX",
       "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes",
       {
         headers: { "User-Agent": "Mozilla/5.0" },
@@ -2206,7 +2298,9 @@ async function fetchTwOpenApiClose(symbols) {
   const stillMissing = [...targetSet].filter(c => !result[c]);
   if (stillMissing.length > 0) {
     try {
-      const twseResp = await fetchWithTimeout(
+      const twseResp = await trackedFetch(
+        budget,
+        "TWSE_OPENAPI",
         "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
         {
           headers: { "User-Agent": "Mozilla/5.0" },
@@ -2246,15 +2340,20 @@ async function fetchTwOpenApiClose(symbols) {
 /**
  * Yahoo Finance Chart API（通用於美股、台股終極備援與 TWD=X 匯率）
  */
-async function fetchYahooQuote(yahooSymbol, cacheTtl = 20, tzOffsetHours = -5) {
+async function fetchYahooQuote(yahooSymbol, cacheTtl = 20, tzOffsetHours = -5, budget = null, tag = "YAHOO") {
   const endpoints = [
     \`https://query1.finance.yahoo.com/v8/finance/chart/\${encodeURIComponent(yahooSymbol)}?interval=1d&range=5d\`,
     \`https://query2.finance.yahoo.com/v8/finance/chart/\${encodeURIComponent(yahooSymbol)}?interval=1d&range=5d\`
   ];
 
-  for (const url of endpoints) {
+  for (let ei = 0; ei < endpoints.length; ei++) {
+    const url = endpoints[ei];
+    // 備用主機只在預算仍充裕時才嘗試，避免把子請求額度耗在同一個被擋的來源上
+    if (ei > 0 && budgetLeft(budget) <= 6) break;
     try {
-      const resp = await fetchWithTimeout(
+      const resp = await trackedFetch(
+        budget,
+        tag,
         url,
         {
           headers: {
@@ -2269,7 +2368,10 @@ async function fetchYahooQuote(yahooSymbol, cacheTtl = 20, tzOffsetHours = -5) {
       const data = await resp.json();
       const chartResult = data?.chart?.result?.[0];
       const meta = chartResult?.meta;
-      if (!meta) continue;
+      if (!meta) {
+        markBad(budget, tag);
+        continue;
+      }
 
       const rawPrice = parseNum(meta.regularMarketPrice ?? meta.previousClose ?? meta.chartPreviousClose);
       if (!(rawPrice > 0)) continue;
@@ -2299,9 +2401,12 @@ async function fetchYahooQuote(yahooSymbol, cacheTtl = 20, tzOffsetHours = -5) {
         name: meta.shortName || meta.symbol || yahooSymbol,
         state: meta.marketState || "CLOSED",
         tradeDate,
+        asOf: epochToIso(meta.regularMarketTime),
         currency: meta.currency || "USD"
       };
-    } catch (e) {}
+    } catch (e) {
+      if (e && e.name === "SyntaxError") markBad(budget, tag);
+    }
   }
   return null;
 }
@@ -2309,14 +2414,14 @@ async function fetchYahooQuote(yahooSymbol, cacheTtl = 20, tzOffsetHours = -5) {
 /**
  * 台股終極備援（Yahoo Finance .TW / .TWO，包含實際台北交易日）
  */
-async function fetchTwYahooFallback(symbols) {
+async function fetchTwYahooFallback(symbols, budget = null) {
   if (!symbols.length) return {};
   const res = {};
   await runWithConcurrency(symbols, 4, async sym => {
-    let q = await fetchYahooQuote(\`\${sym}.TW\`, 60, 8);
+    let q = await fetchYahooQuote(\`\${sym}.TW\`, 60, 8, budget, "YAHOO_TW");
     let market = "TSE";
-    if (!q) {
-      q = await fetchYahooQuote(\`\${sym}.TWO\`, 60, 8);
+    if (!q && budgetLeft(budget) > 6) {
+      q = await fetchYahooQuote(\`\${sym}.TWO\`, 60, 8, budget, "YAHOO_TW");
       market = "OTC";
     }
     if (q && q.price > 0) {
@@ -2326,6 +2431,7 @@ async function fetchTwYahooFallback(symbols) {
         name: sym,
         market,
         tradeDate: q.tradeDate || "",
+        asOf: q.asOf || "",
         source: "YAHOO_TW",
         _priority: 65
       };
@@ -2337,7 +2443,7 @@ async function fetchTwYahooFallback(symbols) {
 /**
  * 台股整合管線：以「交易日期最新」為最高準則，絕不回傳落後半天的舊收盤價
  */
-async function fetchTaiwanPipeline(twSymbols, timeInfo) {
+async function fetchTaiwanPipeline(twSymbols, timeInfo, budget = null) {
   if (!twSymbols.length) return {};
   const { isTwTradingHours, isWeekday, hhmm, todayYmd } = timeInfo;
 
@@ -2345,12 +2451,12 @@ async function fetchTaiwanPipeline(twSymbols, timeInfo) {
 
   if (isTwTradingHours) {
     // 盤中 (09:00~13:35)：優先即時 MIS，漏掉的才查收盤表
-    merged = await fetchTwMisQuotes(twSymbols, true, todayYmd);
+    merged = await fetchTwMisQuotes(twSymbols, true, todayYmd, budget);
     const missing = twSymbols.filter(s => !merged[s]);
     if (missing.length > 0) {
       const [wwwClose, openApiClose] = await Promise.all([
-        fetchTwseMainClose(missing),
-        fetchTwOpenApiClose(missing)
+        fetchTwseMainClose(missing, budget),
+        fetchTwOpenApiClose(missing, budget)
       ]);
       merged = mergeTwQuotes(merged, wwwClose);
       merged = mergeTwQuotes(merged, openApiClose);
@@ -2359,26 +2465,27 @@ async function fetchTaiwanPipeline(twSymbols, timeInfo) {
     // 非盤中（含平日盤後 13:35~23:59 與週末）：
     // 同時查 MIS、證交所主站 www.twse.com.tw 與 TPEx/TWSE OpenAPI，依 tradeDate 擇優合併！
     const [misRes, wwwRes, openApiRes] = await Promise.all([
-      fetchTwMisQuotes(twSymbols, false, todayYmd),
-      fetchTwseMainClose(twSymbols),
-      fetchTwOpenApiClose(twSymbols)
+      fetchTwMisQuotes(twSymbols, false, todayYmd, budget),
+      fetchTwseMainClose(twSymbols, budget),
+      fetchTwOpenApiClose(twSymbols, budget)
     ]);
     merged = mergeTwQuotes(merged, openApiRes);
     merged = mergeTwQuotes(merged, misRes);
     merged = mergeTwQuotes(merged, wwwRes);
   }
 
-  // 若有標的缺失、或平日 13:35 後該檔仍停留在舊日期／僅剩低優先度昨收，啟動 Yahoo 台股備援比對
+  // 若有標的缺失、僅剩低優先度昨收，或平日 09:00 後該檔仍停留在舊日期，啟動 Yahoo 台股備援比對
+  // （v2.4.0 修正：舊版只在 13:40 後檢查日期，盤中 MIS 失敗時會一直拿到前一交易日收盤價）
   const needYahoo = twSymbols.filter(s => {
     const q = merged[s];
     if (!q) return true;
     if (q._priority <= 20) return true;
-    if (isWeekday && hhmm >= 1340 && q.tradeDate && q.tradeDate < todayYmd) return true;
+    if (isWeekday && hhmm >= 900 && q.tradeDate && q.tradeDate < todayYmd) return true;
     return false;
   });
 
   if (needYahoo.length > 0) {
-    const yahooRes = await fetchTwYahooFallback(needYahoo);
+    const yahooRes = await fetchTwYahooFallback(needYahoo, budget);
     merged = mergeTwQuotes(merged, yahooRes);
   }
 
@@ -2392,19 +2499,20 @@ async function fetchTaiwanPipeline(twSymbols, timeInfo) {
 /**
  * 美股抓取管線（自動轉換 BRK.B → BRK-B，並附帶交易日期與市場狀態）
  */
-async function fetchUsPipeline(usSymbols) {
+async function fetchUsPipeline(usSymbols, budget = null) {
   if (!usSymbols.length) return {};
   const usQuotes = {};
 
   await runWithConcurrency(usSymbols, 6, async origSym => {
     const yahooSym = origSym.replace(/\\./g, "-");
-    const q = await fetchYahooQuote(yahooSym, 20, -5);
+    const q = await fetchYahooQuote(yahooSym, 20, -5, budget, "YAHOO");
     if (q) {
       usQuotes[origSym] = {
         price: q.price,
         prevClose: q.prevClose,
         state: q.state,
         tradeDate: q.tradeDate,
+        asOf: q.asOf || "",
         currency: q.currency,
         source: "YAHOO"
       };
@@ -2417,14 +2525,16 @@ async function fetchUsPipeline(usSymbols) {
 /**
  * USD/TWD 匯率抓取（主源 Yahoo TWD=X，備援 open.er-api.com）
  */
-async function fetchUsdTwdRate() {
-  const yahooFx = await fetchYahooQuote("TWD=X", 60, 8);
+async function fetchUsdTwdRate(budget = null) {
+  const yahooFx = await fetchYahooQuote("TWD=X", 60, 8, budget, "YAHOO_FX");
   if (yahooFx && yahooFx.price > 20 && yahooFx.price < 50) {
     return { rate: Number(yahooFx.price.toFixed(3)), source: "YAHOO" };
   }
 
   try {
-    const resp = await fetchWithTimeout(
+    const resp = await trackedFetch(
+      budget,
+      "FX_BACKUP",
       "https://open.er-api.com/v6/latest/USD",
       {
         headers: { "User-Agent": "Mozilla/5.0" },
@@ -2482,10 +2592,11 @@ export default {
         });
       }
 
+      const budget = createBudget();
       const [twQuotes, usQuotes, fxResult] = await Promise.all([
-        fetchTaiwanPipeline(twSymbols, timeInfo),
-        fetchUsPipeline(usSymbols),
-        wantFx ? fetchUsdTwdRate() : Promise.resolve(null)
+        fetchTaiwanPipeline(twSymbols, timeInfo, budget),
+        fetchUsPipeline(usSymbols, budget),
+        wantFx ? fetchUsdTwdRate(budget) : Promise.resolve(null)
       ]);
 
       // 只有在交易時段內、且確實取得「今天」日期的報價時才回報 LIVE（休市日回報 CLOSED）
@@ -2498,10 +2609,16 @@ export default {
         version: WORKER_VERSION,
         twMarketStatus: twLive ? "LIVE" : "CLOSED",
         todayTaipei: timeInfo.todayYmd,
+        twTradingHours: timeInfo.isTwTradingHours,
         tw: twQuotes,
         us: usQuotes,
         fx: fxResult ? { USD_TWD: fxResult.rate, source: fxResult.source } : {},
         ignored,
+        missing: {
+          tw: twSymbols.filter(s => !(twQuotes && twQuotes[s])),
+          us: usSymbols.filter(s => !(usQuotes && usQuotes[s]))
+        },
+        diag: { subrequests: budget.used, limit: budget.limit, sources: budget.sources },
         timestamp: new Date().toISOString()
       });
     } catch (err) {
@@ -2746,12 +2863,12 @@ export default {
     const EXPENSE_CATEGORIES = ["餐飲美食", "交通通勤", "日常採買", "居家帳單", "娛樂休閒", "醫療保健", "服飾美容", "其他支出"];
     const INCOME_CATEGORIES = ["薪資獎金", "副業接案", "利息回饋", "紅包禮金", "其他收入"];
 
-    function showToast(msg) {
+    function showToast(msg, durationMs = 2600) {
       const el = document.getElementById("toast");
       el.textContent = msg;
       el.classList.add("show");
       clearTimeout(el._t);
-      el._t = setTimeout(() => el.classList.remove("show"), 2600);
+      el._t = setTimeout(() => el.classList.remove("show"), durationMs);
     }
 
     function todayStr() {
@@ -3596,6 +3713,7 @@ export default {
       document.getElementById("quote-updated-at").textContent = state.settings.quoteUpdatedAt
         ? `最後更新：${state.settings.quoteUpdatedAt}`
         : "尚未同步最新報價";
+      try { renderQuoteHealth(mkt); } catch (e) {}
 
       const listEl = document.getElementById("portfolio-holdings-list");
       if (!holdings.length) {
@@ -3603,8 +3721,13 @@ export default {
         return;
       }
 
+      const quoteMaxDate = holdings.reduce((m, h) => {
+        const q = state.stockQuotes[`${mkt}_${h.symbol}`];
+        return q && q.source !== "MANUAL" && q.tradeDate && String(q.tradeDate) > m ? String(q.tradeDate) : m;
+      }, "");
       listEl.innerHTML = holdings.map(h => {
         const isUp = h.unrealizedPnl >= 0;
+        const stamp = getQuoteStamp(mkt, h.symbol, quoteMaxDate);
         const priceDisplay = mkt === "US" ? `$${h.currentPrice.toFixed(2)}` : h.currentPrice.toFixed(2);
         const avgDisplay = mkt === "US" ? `$${h.avgCost.toFixed(2)}` : h.avgCost.toFixed(2);
         const sharesDisplay = Number.isInteger(h.shares) ? FMT_INT.format(h.shares) : h.shares.toFixed(4);
@@ -3630,6 +3753,7 @@ export default {
               <div>
                 <div class="metric-lbl">最新現價 ✎</div>
                 <div class="metric-val"><span class="price-editable" onclick="inlineEditPrice(${jsArg(mkt)}, ${jsArg(h.symbol)}, ${Number.isFinite(h.currentPrice) ? h.currentPrice : 0})">${priceDisplay}</span></div>
+                ${stamp ? `<div class="quote-stamp${stamp.stale ? " stale" : ""}" title="${escHtml(stamp.title)}">${escHtml(stamp.text)}</div>` : ""}
               </div>
               <div>
                 <div class="metric-lbl">持倉市值</div>
@@ -3655,7 +3779,7 @@ export default {
       }
       const key = `${market}_${symbol}`;
       const prev = state.stockQuotes[key] || { key, market, symbol, name: symbol };
-      const updated = { ...prev, currentPrice: val, updatedAt: todayStr(), updatedAtIso: nowIso() };
+      const updated = { ...prev, currentPrice: val, updatedAt: todayStr(), updatedAtIso: nowIso(), source: "MANUAL", tradeDate: "", asOf: "" };
       state.stockQuotes[key] = updated;
       await idbPut("stock_quotes", updated);
       invalidateDerivedCache();
@@ -3860,8 +3984,9 @@ export default {
       const timeoutId = setTimeout(() => controller.abort(), 15000);
       try {
         const sep = workerUrl.includes("?") ? "&" : "?";
-        const reqUrl = `${workerUrl}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}&fx=1`;
-        const resp = await fetch(reqUrl, { signal: controller.signal });
+        // 加上時間戳記並指定 no-store，避免瀏覽器或中間層快取回傳舊結果
+        const reqUrl = `${workerUrl}${sep}tw=${encodeURIComponent(twSyms)}&us=${encodeURIComponent(usSyms)}&fx=1&_t=${Date.now()}`;
+        const resp = await fetch(reqUrl, { signal: controller.signal, cache: "no-store" });
         if (resp.status === 401) throw new Error("WORKER_401");
         if (!resp.ok) throw new Error("HTTP " + resp.status);
         const data = await resp.json();
@@ -3876,7 +4001,7 @@ export default {
             if (info && Number(info.price) > 0) {
               const cleanSym = sym.toUpperCase();
               const key = `TW_${cleanSym}`;
-              const item = { key, market: "TW", symbol: cleanSym, name: info.name || cleanSym, currentPrice: Number(info.price), prevClose: Number(info.prevClose || info.price), updatedAt: nowStr, updatedAtIso: tsIso };
+              const item = { key, market: "TW", symbol: cleanSym, name: info.name || cleanSym, currentPrice: Number(info.price), prevClose: Number(info.prevClose || info.price), updatedAt: nowStr, updatedAtIso: tsIso, tradeDate: String(info.tradeDate || ""), asOf: String(info.asOf || ""), source: String(info.source || "") };
               state.stockQuotes[key] = item;
               quoteBatch.push(item);
             }
@@ -3888,7 +4013,7 @@ export default {
               const cleanSym = sym.toUpperCase();
               const key = `US_${cleanSym}`;
               const prev = state.stockQuotes[key] || {};
-              const item = { key, market: "US", symbol: cleanSym, name: prev.name || cleanSym, currentPrice: Number(info.price), prevClose: Number(info.prevClose || info.price), updatedAt: nowStr, updatedAtIso: tsIso };
+              const item = { key, market: "US", symbol: cleanSym, name: prev.name || cleanSym, currentPrice: Number(info.price), prevClose: Number(info.prevClose || info.price), updatedAt: nowStr, updatedAtIso: tsIso, tradeDate: String(info.tradeDate || ""), asOf: String(info.asOf || ""), source: String(info.source || "") };
               state.stockQuotes[key] = item;
               quoteBatch.push(item);
             }
@@ -3910,6 +4035,8 @@ export default {
 
         await saveSetting("quoteStatus", data.twMarketStatus === "LIVE" ? "LIVE" : "CLOSED", tsIso);
         await saveSetting("quoteUpdatedAt", `${todayStr()} ${nowStr}`, tsIso);
+        const quoteReport = buildQuoteReport(data, twHoldings, usHoldings, tsIso);
+        await saveSetting("lastQuoteReport", quoteReport, tsIso);
 
         succeeded = true;
         invalidateDerivedCache();
@@ -3923,9 +4050,10 @@ export default {
         const ignoredNote = ignoredList.length
           ? `；另有 ${ignoredList.length} 檔超過 Worker 單次上限未更新（${ignoredList.slice(0, 5).join("、")}${ignoredList.length > 5 ? "…" : ""}）`
           : "";
+        const warnNote = quoteReportToastNote(quoteReport);
         showToast((count > 0
-          ? `同步成功！更新 ${count} 檔報價與匯率 (${state.settings.usdTwdRate})`
-          : `已同步最新匯率 (${state.settings.usdTwdRate})`) + ignoredNote);
+          ? `同步完成：更新 ${count} 檔報價與匯率 (${state.settings.usdTwdRate})`
+          : `已同步最新匯率 (${state.settings.usdTwdRate})`) + warnNote + ignoredNote, warnNote ? 6000 : 2600);
       } catch (err) {
         showToast(err && err.name === "AbortError"
           ? "同步逾時（超過 15 秒），請稍後再試"
@@ -3936,6 +4064,184 @@ export default {
         clearTimeout(timeoutId);
         startSyncCooldown(succeeded ? 15 : 5);
       }
+    }
+
+    // ================= 報價健康檢查（v3.3.9） =================
+    const EMBEDDED_WORKER_VERSION = (WORKER_TEMPLATE_CODE.match(/const WORKER_VERSION = "([\d.]+)"/) || [])[1] || "";
+
+    function cmpVersion(a, b) {
+      const pa = String(a || "").split(".").map(n => parseInt(n, 10) || 0);
+      const pb = String(b || "").split(".").map(n => parseInt(n, 10) || 0);
+      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+        const d = (pa[i] || 0) - (pb[i] || 0);
+        if (d) return d > 0 ? 1 : -1;
+      }
+      return 0;
+    }
+
+    function fmtYmdShort(ymd) {
+      const m = /^(\d{4})(\d{2})(\d{2})$/.exec(String(ymd || ""));
+      return m ? `${m[2]}/${m[3]}` : String(ymd || "");
+    }
+
+    // 同一市場的報價中，日期比最新者舊的代號（同市場的股票交易日相同，日期落後代表沒更新成功）
+    function findStaleSymbols(quoteMap) {
+      const entries = Object.entries(quoteMap || {}).filter(([, q]) => q && Number(q.price) > 0 && q.tradeDate);
+      const maxDate = entries.reduce((m, [, q]) => (String(q.tradeDate) > m ? String(q.tradeDate) : m), "");
+      return entries.filter(([, q]) => String(q.tradeDate) < maxDate).map(([sym, q]) => ({ symbol: sym.toUpperCase(), date: String(q.tradeDate) }));
+    }
+
+    function buildQuoteReport(data, twHoldings, usHoldings, atIso) {
+      const ignored = new Set([...(data.ignored?.tw || []), ...(data.ignored?.us || [])].map(x => String(x).toUpperCase()));
+      const got = (map) => new Set(Object.entries(map || {}).filter(([, q]) => q && Number(q.price) > 0).map(([k]) => k.toUpperCase()));
+      const gotTw = got(data.tw);
+      const gotUs = got(data.us);
+      const missTw = twHoldings.map(h => String(h.symbol).toUpperCase()).filter(sym => !gotTw.has(sym) && !ignored.has(sym));
+      const missUs = usHoldings.map(h => String(h.symbol).toUpperCase()).filter(sym => !gotUs.has(sym) && !ignored.has(sym));
+      const twList = Object.values(data.tw || {}).filter(q => q && Number(q.price) > 0);
+      const version = String(data.version || "");
+      // 舊版 Worker 不會回傳 twTradingHours：改以台北時間自行判斷（平日 09:00～13:35）
+      const tpeNow = new Date(Date.now() + 8 * 3600 * 1000);
+      const tpeDow = tpeNow.getUTCDay();
+      const tpeHm = tpeNow.getUTCHours() * 100 + tpeNow.getUTCMinutes();
+      const tpeYmd = `${tpeNow.getUTCFullYear()}${String(tpeNow.getUTCMonth() + 1).padStart(2, "0")}${String(tpeNow.getUTCDate()).padStart(2, "0")}`;
+      const twTrading = typeof data.twTradingHours === "boolean"
+        ? data.twTradingHours
+        : (tpeDow >= 1 && tpeDow <= 5 && tpeHm >= 900 && tpeHm <= 1335);
+      const todayTw = String(data.todayTaipei || tpeYmd);
+      return {
+        at: atIso,
+        version,
+        latest: EMBEDDED_WORKER_VERSION,
+        outdated: Boolean(EMBEDDED_WORKER_VERSION) && (!version || cmpVersion(version, EMBEDDED_WORKER_VERSION) < 0),
+        missing: { TW: missTw, US: missUs },
+        stale: { TW: findStaleSymbols(data.tw), US: findStaleSymbols(data.us) },
+        noTodayTw: twTrading && twList.length > 0 && !twList.some(q => String(q.tradeDate || "") === todayTw),
+        fxSource: String(data.fx?.source || ""),
+        diag: data.diag && typeof data.diag === "object" ? data.diag : null
+      };
+    }
+
+    function quoteReportToastNote(rep) {
+      if (!rep) return "";
+      const parts = [];
+      const miss = [...rep.missing.TW, ...rep.missing.US];
+      const stale = [...rep.stale.TW, ...rep.stale.US];
+      if (miss.length) parts.push(`${miss.length} 檔未取得報價（${miss.slice(0, 4).join("、")}${miss.length > 4 ? "…" : ""}）`);
+      if (stale.length) parts.push(`${stale.length} 檔報價日期較舊`);
+      if (rep.noTodayTw) parts.push("盤中未取得今日台股報價");
+      if (rep.outdated) parts.push(`Worker 需更新為 v${rep.latest}`);
+      return parts.length ? `；⚠️ ${parts.join("；")}` : "";
+    }
+
+    // 投資庫存頁：顯示目前市場分頁相關的報價問題
+    function renderQuoteHealth(mkt) {
+      const el = document.getElementById("quote-health");
+      if (!el) return;
+      const rep = state.settings.lastQuoteReport;
+      if (!rep || typeof rep !== "object" || !state.settings.workerUrl) {
+        el.innerHTML = "";
+        return;
+      }
+      const lines = [];
+      if (rep.outdated) {
+        lines.push(`⚠️ 你部署的 Worker 是 ${rep.version ? "v" + escHtml(rep.version) : "舊版"}，最新為 v${escHtml(rep.latest)}：請到「設定」複製最新版 worker.js 重新部署，報價修正才會生效。`);
+      }
+      const miss = (rep.missing && rep.missing[mkt]) || [];
+      if (miss.length) {
+        lines.push(`⚠️ 上次同步有 ${miss.length} 檔未取得報價：${miss.slice(0, 8).map(escHtml).join("、")}${miss.length > 8 ? "…" : ""}（仍顯示舊價格）`);
+      }
+      const stale = (rep.stale && rep.stale[mkt]) || [];
+      if (stale.length) {
+        lines.push(`⚠️ ${stale.length} 檔報價日期比其他持股舊：${stale.slice(0, 6).map(x => `${escHtml(x.symbol)}（${escHtml(fmtYmdShort(x.date))}）`).join("、")}`);
+      }
+      if (mkt === "TW" && rep.noTodayTw) {
+        lines.push("⚠️ 台股盤中時段，但沒有取得今天的報價（可能是休市日，或即時來源暫時無法連線）。");
+      }
+      if (lines.length && rep.diag) {
+        lines.push(`<span style="color:var(--text-muted);">各資料來源的狀態請見「設定 → 自動報價與匯率 API」。</span>`);
+      }
+      el.innerHTML = lines.map(l => `<div>${l}</div>`).join("");
+    }
+
+    // 持股卡片：報價時間與「是否落後」標示
+    function getQuoteStamp(mkt, symbol, maxDate) {
+      const q = state.stockQuotes[`${mkt}_${symbol}`];
+      if (!q) return null;
+      const rep = state.settings.lastQuoteReport;
+      const missed = rep && rep.missing && Array.isArray(rep.missing[mkt]) && rep.missing[mkt].includes(String(symbol).toUpperCase());
+      if (q.source === "MANUAL") return { text: "手動輸入", stale: false, title: "此價格為手動輸入" };
+      let text = "";
+      if (q.asOf) {
+        const d = new Date(q.asOf);
+        if (!Number.isNaN(d.getTime())) {
+          const pad = n => String(n).padStart(2, "0");
+          text = `${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+        }
+      }
+      if (!text && q.tradeDate) text = `${fmtYmdShort(q.tradeDate)} 收盤`;
+      if (!text) return null;
+      const stale = Boolean(missed || (q.tradeDate && maxDate && String(q.tradeDate) < maxDate));
+      return {
+        text: stale ? `⚠️ ${text}` : text,
+        stale,
+        title: missed ? "上次同步未取得這檔的報價，目前顯示的是舊價格" : (stale ? "這檔的報價日期比其他持股舊，可能沒有更新成功" : `報價時間（來源：${q.source || "—"}）`)
+      };
+    }
+
+    const DIAG_SOURCE_LABELS = {
+      MIS: "證交所即時（MIS）",
+      TWSE_WWW: "證交所收盤表",
+      TPEX: "櫃買中心",
+      TWSE_OPENAPI: "證交所 OpenAPI",
+      YAHOO: "Yahoo（美股）",
+      YAHOO_TW: "Yahoo（台股備援）",
+      YAHOO_FX: "Yahoo（匯率）",
+      FX_BACKUP: "匯率備援"
+    };
+
+    function explainDiagError(code) {
+      const c = String(code || "");
+      if (c === "HTTP 429") return "請求過多，來源暫時限制";
+      if (c === "HTTP 403") return "被來源拒絕，可能封鎖雲端主機";
+      if (/^HTTP 5/.test(c)) return "來源伺服器異常";
+      if (c === "TIMEOUT") return "連線逾時";
+      if (c === "NETWORK") return "連線失敗";
+      if (c === "BAD_FORMAT") return "回應格式異常，可能被防爬蟲擋下";
+      if (c === "NO_DATA") return "來源沒有回傳資料";
+      if (c === "SUBREQ_LIMIT") return "超過單次子請求上限";
+      return c || "未知錯誤";
+    }
+
+    // 設定頁：最近一次報價同步的診斷
+    function renderWorkerDiag() {
+      const el = document.getElementById("worker-diag");
+      if (!el) return;
+      const rep = state.settings.lastQuoteReport;
+      if (!rep || typeof rep !== "object" || !state.settings.workerUrl) {
+        el.innerHTML = "";
+        return;
+      }
+      const when = new Date(rep.at);
+      const whenText = Number.isNaN(when.getTime()) ? "" : when.toLocaleString("zh-TW", { hour12: false });
+      let html = `<div><strong style="color:#0f172a;">🩺 最近一次報價同步</strong>　${escHtml(whenText)}</div>`;
+      html += `<div>Worker 版本：${rep.version ? "v" + escHtml(rep.version) : "未知（舊版）"}${rep.outdated ? `　<span style="color:#dc2626;font-weight:700;">⚠️ 請更新為 v${escHtml(rep.latest)}</span>` : "　✅ 最新"}</div>`;
+      if (rep.diag && rep.diag.sources) {
+        const rows = Object.entries(rep.diag.sources).map(([tag, st]) => {
+          const ok = Number(st.ok) || 0;
+          const fail = Number(st.fail) || 0;
+          let status;
+          if (!fail) status = `✅ 成功 ${ok} 次`;
+          else if (ok) status = `⚠️ 成功 ${ok}、失敗 ${fail}（${escHtml(explainDiagError(st.last))}）`;
+          else status = `<span style="color:#dc2626;">❌ 失敗 ${fail} 次（${escHtml(explainDiagError(st.last))}）</span>`;
+          return `<tr><td>${escHtml(DIAG_SOURCE_LABELS[tag] || tag)}</td><td>${status}</td></tr>`;
+        }).join("");
+        html += `<table>${rows}</table>`;
+        html += `<div style="font-size:11px;color:var(--text-muted);">子請求 ${Number(rep.diag.subrequests) || 0} / ${Number(rep.diag.limit) || 0}${rep.fxSource ? `｜匯率來源：${escHtml(rep.fxSource)}` : ""}</div>`;
+      } else {
+        html += `<div style="font-size:11px;color:var(--text-muted);">此 Worker 版本沒有提供各來源的診斷資訊；更新為 v${escHtml(rep.latest || EMBEDDED_WORKER_VERSION)} 後即可看到。</div>`;
+      }
+      el.innerHTML = html;
     }
 
     function startSyncCooldown(sec) {
@@ -5010,6 +5316,7 @@ export default {
         setInput("set-usd-twd", numSetting(state.settings.usdTwdRate, 32.45));
         setInput("set-tw-bond-tax", Number((numSetting(state.settings.twBondEtfTaxRate, 0) * 100).toFixed(3)));
         setInput("set-worker-url", state.settings.workerUrl || "");
+        try { renderWorkerDiag(); } catch (e) {}
       } catch (e) {}
 
       if (!workerCodeRendered) {
