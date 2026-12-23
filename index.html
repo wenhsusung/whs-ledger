@@ -800,7 +800,37 @@
     .snap-item:last-child { border-bottom: none; }
     .snap-main { flex: 1; min-width: 0; }
     .snap-title { font-size: var(--f13); font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .snap-sub { font-size: var(--f11); color: var(--text-muted); margin-top: 3px; }
+    .snap-sub { font-size: var(--f11); color: var(--text-muted); margin-top: 2px; display: flex; flex-wrap: wrap; gap: 0 8px; }
+    .snap-nw { margin-left: auto; font-size: var(--f13-5); white-space: nowrap; }
+    .snap-delta { margin-left: auto; font-weight: 700; white-space: nowrap; }
+    .snap-note { font-size: var(--f11); color: var(--text-muted); overflow-wrap: anywhere; }
+    /* 快照清單（v3.7.0）：最近 7 天逐日，其餘按月收合 */
+    .snap-row { cursor: pointer; padding: 8px 0; gap: 6px; }
+    .snap-row:active { background: var(--surface-2); }
+    .snap-row:focus-visible, .snap-month-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+    .snap-row .tx-row-chev { margin: 0; }
+    .snap-cap { font-size: var(--f12); font-weight: 700; color: var(--text); margin-top: 12px; padding-bottom: 2px; }
+    .snap-cap small { font-size: var(--f11); font-weight: 500; color: var(--text-muted); }
+    .snap-month { border-top: 1px solid var(--border); }
+    .snap-month-head {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 -16px;
+      padding: 9px 16px;
+      background: var(--surface);
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .snap-month-head[aria-expanded="true"] { background: var(--surface-3); }
+    .snap-days { padding-left: 10px; }
+    .snap-manage { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+    .snap-manage[hidden] { display: none; }
+    .snap-manage-btns { display: flex; flex-wrap: wrap; gap: 8px; }
     .alloc-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -1093,7 +1123,7 @@
       .modal-sheet { max-width: 580px; }
     }
     @media (min-width: 960px) {
-      #trend-snapshots-list {
+      .snap-days {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 0 20px;
@@ -1168,8 +1198,6 @@
       .fs-big .form-tabs { grid-template-columns: 1fr 1fr; }
       .fs-big .acc-manage-item { flex-direction: column; align-items: stretch; }
       .fs-big .acc-manage-actions .btn { flex: 1; justify-content: center; }
-      .fs-big .snap-item { flex-direction: column; align-items: stretch; gap: 2px; }
-      .fs-big .snap-item > .tx-actions { flex-direction: row !important; align-items: center !important; justify-content: flex-end; }
       html[data-fs="xl"] .alloc-grid, html[data-fs="xl"] .form-row { grid-template-columns: minmax(0, 1fr); }
       .fs-big #cash-form .form-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
       html[data-fs="xl"] .form-row { gap: 0; }
@@ -1409,16 +1437,19 @@
       </div>
 
       <div class="card">
-        <div class="card-title" style="flex-wrap:wrap;gap:8px;">
-          <span>🗂️ 歷史資產快照管理</span>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn" style="padding:4px 9px;font-size:var(--f11);" onclick="manualUpdateTodaySnapshot()">📸 更新今日快照</button>
-            <button type="button" class="btn" style="padding:4px 9px;font-size:var(--f11);" onclick="compactOldAutoSnapshots()">🧹 精簡舊自動快照</button>
-            <button type="button" class="btn btn-primary" style="padding:4px 9px;font-size:var(--f11);" onclick="openSnapshotModal(null)">＋ 補登歷史快照</button>
-          </div>
+        <div class="card-title">
+          <span>🗂️ 歷史資產快照</span>
+          <button type="button" id="snap-manage-btn" class="btn" style="padding:4px 12px;font-size:var(--f12);" aria-expanded="false" aria-controls="snap-manage" onclick="toggleSnapManage()">管理 ▾</button>
         </div>
-        <div style="font-size:var(--f11);color:var(--text-muted);margin-bottom:8px;">
-          每次同步報價或記帳時會自動記錄今日快照；你也可以點擊「＋ 補登歷史快照」手動輸入過去各月底的資產與投資數據，快速建立完整趨勢曲線。
+        <div id="snap-manage" class="snap-manage" hidden>
+          <div class="snap-manage-btns">
+            <button type="button" class="btn btn-primary" onclick="openSnapshotModal(null)">＋ 補登歷史快照</button>
+            <button type="button" class="btn" onclick="manualUpdateTodaySnapshot()">📸 更新今日快照</button>
+            <button type="button" class="btn" onclick="compactOldAutoSnapshots()">🧹 精簡舊自動快照</button>
+          </div>
+          <div style="font-size:var(--f11);color:var(--text-muted);margin-top:8px;">
+            每次同步報價或記帳時會自動記錄今日快照；也可以用「＋ 補登歷史快照」輸入過去各月底的資產與投資數據，補齊趨勢曲線。「🧹 精簡」只處理超過一年的自動快照，每月保留月底一筆。
+          </div>
         </div>
         <div id="trend-snapshots-list"></div>
       </div>
@@ -1507,7 +1538,7 @@
         <summary><div class="fold-head">
           <div class="fold-text">
             <div class="fold-title">ℹ️ 版本與更新</div>
-            <div class="fold-sub">目前 <span id="app-version-badge">v3.6.0</span>・重新載入以套用更新</div>
+            <div class="fold-sub">目前 <span id="app-version-badge">v3.7.0</span>・重新載入以套用更新</div>
           </div>
           <span class="fold-chev" aria-hidden="true">▸</span>
         </div></summary>
@@ -1517,7 +1548,7 @@
             <div>
               <div style="font-size:var(--f14);font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
               <div style="font-size:var(--f12);color:var(--text-muted);margin-top:2px;">
-                目前版本：<strong id="app-version-top" style="color:var(--text);">v3.6.0</strong>（支援台股＋台北富邦美股複委託）
+                目前版本：<strong id="app-version-top" style="color:var(--text);">v3.7.0</strong>（支援台股＋台北富邦美股複委託）
               </div>
             </div>
           </div>
@@ -1794,7 +1825,7 @@
       </div>
 
       <div style="text-align:center;font-size:var(--f11);color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.6.0</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.7.0</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -2097,6 +2128,10 @@
       </div>
       <form onsubmit="submitSnapshotForm(event)">
         <input type="hidden" id="snap-orig-date" />
+        <div id="snap-edit-tools" style="display:none;margin-bottom:12px;">
+          <button type="button" class="btn" style="width:100%;justify-content:center;" onclick="viewSnapshotOnChart()">📈 在圖表上查看這一天</button>
+          <div id="snap-auto-hint" style="font-size:var(--f11);color:var(--text-muted);margin-top:6px;"></div>
+        </div>
 
         <div class="form-row">
           <div class="form-group">
@@ -2177,7 +2212,8 @@
         </div>
 
         <div class="form-actions" style="display:flex;gap:8px;">
-          <button type="button" class="btn" style="flex:1;justify-content:center;padding:11px;" onclick="closeSnapshotModal()">取消</button>
+          <button type="button" id="snap-delete-btn" class="btn btn-danger" style="display:none;flex:1;justify-content:center;padding:11px;" onclick="deleteSnapshotFromModal()">🗑️ 刪除</button>
+          <button type="button" id="snap-cancel-btn" class="btn" style="flex:1;justify-content:center;padding:11px;" onclick="closeSnapshotModal()">取消</button>
           <button type="submit" id="snap-submit-btn" class="btn btn-primary" style="flex:2;justify-content:center;padding:11px;font-size:var(--f14);">💾 儲存歷史快照</button>
         </div>
       </form>
@@ -2205,7 +2241,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.6.0";
+    const APP_VERSION = "v3.7.0";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -3338,8 +3374,11 @@ export default {
     let txSearchOpen = {};                  // 搜尋時的展開狀態（關鍵字變更即重設）
     let txSearchOpenKw = "";
     let txLastGroupKeys = [];
-    const SNAP_PAGE_SIZE = 36;
-    let snapVisibleLimit = SNAP_PAGE_SIZE;
+    const SNAP_RECENT_DAYS = 7;   // 逐日列出最近幾天
+    const SNAP_MONTH_PAGE = 12;   // 每次列出幾個月
+    let snapVisibleMonths = SNAP_MONTH_PAGE;
+    const snapOpenMonths = new Set();
+    let snapManageOpen = null;    // null：使用者未操作過（快照不足 2 筆時自動展開）
     const MAX_TREND_CHART_POINTS = 90;
 
     // 衍生計算快取（避免同一次資料狀態下重複排序與重算持股／餘額／明細）
@@ -7200,59 +7239,135 @@ export default {
       `;
     }
 
-    function loadMoreSnapshots(step = SNAP_PAGE_SIZE) {
-      snapVisibleLimit += step;
+    function loadMoreSnapMonths() {
+      snapVisibleMonths += SNAP_MONTH_PAGE;
       renderSnapshotsList();
+    }
+
+    function syncSnapManageUI() {
+      const open = snapManageOpen === null ? state.assetSnapshots.length < 2 : snapManageOpen;
+      const btn = document.getElementById("snap-manage-btn");
+      document.getElementById("snap-manage").hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+      btn.textContent = open ? "管理 ▴" : "管理 ▾";
+    }
+
+    function toggleSnapManage() {
+      snapManageOpen = document.getElementById("snap-manage").hidden;
+      syncSnapManageUI();
+    }
+
+    function toggleSnapMonth(ym) {
+      const wasOpen = snapOpenMonths.has(ym);
+      if (wasOpen) snapOpenMonths.delete(ym); else snapOpenMonths.add(ym);
+      renderSnapshotsList();
+      const head = document.querySelector(`#trend-snapshots-list .snap-month-head[data-ym="${ym}"]`);
+      if (!head) return;
+      head.focus({ preventScroll: true });
+      if (wasOpen) {
+        // 在月份中段收合時，把該月標題拉回畫面內
+        const scroller = document.getElementById("app-scroll");
+        const diff = head.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+        if (diff < 0) scroller.scrollTop += diff;
+      }
+    }
+
+    // 與前一筆快照相比的淨值增減
+    function fmtSnapDelta(s, prev) {
+      if (!prev) return "";
+      const d = Math.round((Number(s.netWorthTwd) || 0) - (Number(prev.netWorthTwd) || 0));
+      if (!d) return `<span class="snap-delta" title="與 ${escHtml(prev.date)} 相同">持平</span>`;
+      return `<span class="snap-delta ${getPnlClass(d, "TW")}" title="與 ${escHtml(prev.date)} 相比">${d > 0 ? "▲" : "▼"} ${FMT_TWD.format(Math.abs(d))}</span>`;
+    }
+
+    function renderSnapRow(s, prev) {
+      const badge = s.source === "MANUAL"
+        ? `<span class="badge badge-usd">手動</span>`
+        : `<span class="badge badge-green">自動</span>`;
+      const parts = [];
+      // 沒有持股部位的市場不顯示
+      if (Number(s.twStockCost) || Number(s.twStockValue) || Number(s.twUnrealizedPnl)) {
+        const twUn = Number(s.twUnrealizedPnl) || 0;
+        parts.push(`<span class="amt-part">台股 <span class="${getPnlClass(twUn, "TW")}">${fmtMoney(twUn, "TWD", true)}</span></span>`);
+      }
+      if (Number(s.usStockCostUsd) || Number(s.usStockValueUsd) || Number(s.usUnrealizedPnlUsd)) {
+        const usUn = Number(s.usUnrealizedPnlUsd) || 0;
+        parts.push(`<span class="amt-part">美股 <span class="${getPnlClass(usUn, "US")}">${fmtMoney(usUn, "USD", true)}</span></span>`);
+      }
+      parts.push(`<span class="amt-part">匯率 ${Number(s.usdTwdRate || 0).toFixed(2)}</span>`);
+      return `
+        <div class="snap-item snap-row" role="button" tabindex="0" title="點一下查看、編輯或刪除" onclick="openSnapshotModal(${jsArg(s.date)})" onkeydown="txRowKey(event, this)">
+          <div class="snap-main">
+            <div class="snap-title"><span>${escHtml(fmtTxDay(s.date))}</span>${badge}<span class="snap-nw">${fmtMoney(s.netWorthTwd, "TWD")}</span></div>
+            <div class="snap-sub"><span>${parts.join("｜")}</span>${fmtSnapDelta(s, prev)}</div>
+            ${s.note ? `<div class="snap-note">${escHtml(s.note)}</div>` : ""}
+          </div>
+          <span class="tx-row-chev" aria-hidden="true">›</span>
+        </div>`;
     }
 
     function renderSnapshotsList() {
       const el = document.getElementById("trend-snapshots-list");
-      const list = state.assetSnapshots.slice().reverse();
-      const total = list.length;
-      if (!total) {
+      const asc = state.assetSnapshots; // 由舊到新
+      syncSnapManageUI();
+      if (!asc.length) {
         el.innerHTML = `<div style="font-size:var(--f12);color:var(--text-muted);text-align:center;padding:10px 0;">尚無歷史快照</div>`;
         return;
       }
-      const visibleCount = Math.min(total, snapVisibleLimit);
-      const visibleList = visibleCount < total ? list.slice(0, visibleCount) : list;
-      const remaining = total - visibleCount;
+      const prevOf = new Map(asc.map((s, i) => [s.date, i ? asc[i - 1] : null]));
+      const rowsHtml = list => list.slice().reverse().map(s => renderSnapRow(s, prevOf.get(s.date))).join("");
 
-      const itemsHtml = visibleList.map(s => {
-        const badge = s.source === "MANUAL"
-          ? `<span class="badge badge-usd">手動</span>`
-          : `<span class="badge badge-green">自動</span>`;
-        const twUn = Number(s.twUnrealizedPnl) || 0;
-        const usUn = Number(s.usUnrealizedPnlUsd) || 0;
-        return `
-          <div class="snap-item">
-            <div class="snap-main" onclick="selectTrendPoint(${jsArg(s.date)})" style="cursor:pointer;">
-              <div class="snap-title">
-                <span>${escHtml(s.date)}</span>
-                ${badge}
-                <span style="margin-left:auto;font-size:var(--f13-5);">${fmtMoney(s.netWorthTwd, "TWD")}</span>
-              </div>
-              <div class="snap-sub">
-                台股 <span class="${getPnlClass(twUn, 'TW')}">${fmtMoney(twUn, "TWD", true)}</span>
-                ｜美股 <span class="${getPnlClass(usUn, 'US')}">${fmtMoney(usUn, "USD", true)}</span>
-                ｜匯率 ${Number(s.usdTwdRate || 0).toFixed(2)}
-                ${s.note ? " • " + escHtml(s.note) : ""}
-              </div>
-            </div>
-            <div class="tx-actions" style="flex-direction:column;align-items:flex-end;gap:2px;">
-              <button type="button" class="btn-edit-mini" onclick="openSnapshotModal(${jsArg(s.date)})">✎ 編輯</button>
-              <button type="button" class="btn-del-mini" onclick="deleteSnapshot(${jsArg(s.date)})">刪除</button>
-            </div>
-          </div>
-        `;
-      }).join("");
-
-      const pagerHtml = remaining > 0
-        ? `<div class="list-pager-bar">
-            <button type="button" class="btn" onclick="loadMoreSnapshots(${SNAP_PAGE_SIZE})">載入更多快照（再顯示 ${Math.min(SNAP_PAGE_SIZE, remaining)} 筆，剩餘 ${FMT_INT.format(remaining)} 筆）</button>
-          </div>`
+      const now = new Date();
+      const cut = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (SNAP_RECENT_DAYS - 1));
+      const cutStr = `${cut.getFullYear()}-${String(cut.getMonth() + 1).padStart(2, "0")}-${String(cut.getDate()).padStart(2, "0")}`;
+      const recent = asc.filter(s => s.date >= cutStr);
+      let html = recent.length
+        ? `<div class="snap-cap">最近 ${SNAP_RECENT_DAYS} 天 <small>▲▼ 與前一筆快照相比</small></div><div class="snap-days" style="padding-left:0;">${rowsHtml(recent)}</div>`
         : "";
 
-      el.innerHTML = itemsHtml + pagerHtml;
+      // 各月一列：顯示該月最後一筆淨值，以及與前一個月份最後一筆的差額
+      const months = [];
+      asc.forEach(s => {
+        const ym = String(s.date).slice(0, 7);
+        const last = months[months.length - 1];
+        if (last && last.ym === ym) last.list.push(s); else months.push({ ym, list: [s] });
+      });
+      const curYm = todayStr().slice(0, 7);
+      const monthIdx = ym => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7));
+      const shown = months.map((m, i) => ({ m, prev: i ? months[i - 1] : null })).reverse();
+      html += `<div class="snap-cap">各月份 <small>點一下展開每日</small></div>`;
+      html += shown.slice(0, snapVisibleMonths).map(({ m, prev }) => {
+        const end = m.list[m.list.length - 1];
+        const open = snapOpenMonths.has(m.ym);
+        let change = "最早的月份";
+        if (prev) {
+          const pEnd = prev.list[prev.list.length - 1];
+          const d = Math.round((Number(end.netWorthTwd) || 0) - (Number(pEnd.netWorthTwd) || 0));
+          const label = monthIdx(m.ym) - monthIdx(prev.ym) > 1
+            ? `較 ${Number(prev.ym.slice(0, 4))} 年 ${Number(prev.ym.slice(5, 7))} 月底`
+            : (m.ym === curYm ? "本月至今" : "當月增減");
+          change = `${label} <span class="${d ? getPnlClass(d, "TW") : ""}" style="font-weight:700;">${d ? fmtMoney(d, "TWD", true) : "持平"}</span>`;
+        }
+        // 過去月份若最後一筆不是月底，標明日期
+        const lastDay = new Date(Number(m.ym.slice(0, 4)), Number(m.ym.slice(5, 7)), 0).getDate();
+        const asOf = m.ym !== curYm && Number(end.date.slice(8, 10)) !== lastDay ? `（截至 ${end.date.slice(5).replace("-", "/")}）` : "";
+        return `
+          <section class="snap-month">
+            <div class="snap-month-head" data-ym="${escHtml(m.ym)}" role="button" tabindex="0" aria-expanded="${open}" onclick="toggleSnapMonth(${jsArg(m.ym)})" onkeydown="txRowKey(event, this)">
+              <span class="tx-month-chev" aria-hidden="true">${open ? "▾" : "▸"}</span>
+              <div class="snap-main">
+                <div class="snap-title"><span>${escHtml(fmtTxMonthLabel(m.ym))}</span><span class="snap-nw">${fmtMoney(end.netWorthTwd, "TWD")}</span></div>
+                <div class="snap-sub"><span>${change}${asOf}</span><span style="margin-left:auto;">${m.list.length} 筆</span></div>
+              </div>
+            </div>
+            ${open ? `<div class="snap-days">${rowsHtml(m.list)}</div>` : ""}
+          </section>`;
+      }).join("");
+      const rest = shown.length - snapVisibleMonths;
+      if (rest > 0) {
+        html += `<div class="list-pager-bar"><button type="button" class="btn" onclick="loadMoreSnapMonths()">載入更早的 ${Math.min(SNAP_MONTH_PAGE, rest)} 個月（尚有 ${FMT_INT.format(rest)} 個月）</button></div>`;
+      }
+      el.innerHTML = html;
     }
 
     async function compactOldAutoSnapshots() {
@@ -7328,6 +7443,29 @@ export default {
       document.getElementById("snap-date").value = getMonthEndDateStr(preset);
     }
 
+    let snapFormBaseline = "";
+    function getSnapFormValues() {
+      return JSON.stringify(Array.from(document.querySelectorAll("#snapshot-modal form input")).map(el => el.value));
+    }
+
+    async function deleteSnapshotFromModal() {
+      const date = document.getElementById("snap-orig-date").value;
+      if (date && await deleteSnapshot(date)) closeSnapshotModal();
+    }
+
+    function viewSnapshotOnChart() {
+      const date = document.getElementById("snap-orig-date").value;
+      closeSnapshotModal();
+      if (!date) return;
+      // 目前區間看不到這一天時，切換為全部區間
+      if (!getFilteredSnapshots().some(s => s.date === date)) {
+        setTrendRange("ALL", document.querySelector('[data-trange="ALL"]'));
+        showToast("已切換為全部區間");
+      }
+      selectTrendPoint(date);
+      document.getElementById("trend-chart-container").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
     function openSnapshotModal(dateToEdit) {
       const existing = dateToEdit ? state.assetSnapshots.find(s => s.date === dateToEdit) : null;
       const isEdit = Boolean(existing);
@@ -7336,6 +7474,12 @@ export default {
       document.getElementById("snap-submit-btn").textContent = isEdit ? "💾 儲存快照修改" : "💾 寫入歷史快照";
       document.getElementById("snap-orig-date").value = isEdit ? existing.date : "";
       document.getElementById("snap-date-presets").style.display = isEdit ? "none" : "flex";
+      document.getElementById("snap-edit-tools").style.display = isEdit ? "block" : "none";
+      document.getElementById("snap-delete-btn").style.display = isEdit ? "inline-flex" : "none";
+      document.getElementById("snap-cancel-btn").style.display = isEdit ? "none" : "inline-flex"; // 編輯時以右上角 ✕ 關閉
+      document.getElementById("snap-auto-hint").textContent = isEdit && existing.source !== "MANUAL"
+        ? (existing.date === todayStr() ? "這是今日的自動快照；修改後會改為「手動」，今天不再自動更新。" : "這是自動快照；修改後會改為「手動」。")
+        : "";
 
       if (isEdit) {
         document.getElementById("snap-date").value = existing.date;
@@ -7365,6 +7509,7 @@ export default {
       }
 
       updateSnapshotModalPreview();
+      snapFormBaseline = getSnapFormValues();
       document.getElementById("snapshot-modal").classList.add("open");
     }
 
@@ -7398,6 +7543,12 @@ export default {
 
     async function submitSnapshotForm(e) {
       e.preventDefault();
+      // 只是點開來看、沒有更動時不寫入，避免自動快照被改成手動
+      if (document.getElementById("snap-orig-date").value && getSnapFormValues() === snapFormBaseline) {
+        closeSnapshotModal();
+        showToast("內容沒有變更");
+        return;
+      }
       const origDate = document.getElementById("snap-orig-date").value;
       const date = document.getElementById("snap-date").value;
       if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -7469,7 +7620,7 @@ export default {
     }
 
     async function deleteSnapshot(dateStr) {
-      if (!confirm(`確定要刪除 ${dateStr} 的資產快照嗎？（僅刪除趨勢圖節點，不會影響收支與交易明細）`)) return;
+      if (!confirm(`確定要刪除 ${dateStr} 的資產快照嗎？（僅刪除趨勢圖節點，不會影響收支與交易明細）`)) return false;
       const ts = nowIso();
       const existing = state.allAssetSnapshots.find(s => s.date === dateStr);
       if (existing) {
@@ -7481,6 +7632,7 @@ export default {
       markDirtyAndScheduleSync();
       renderTrends();
       showToast(`已刪除 ${dateStr} 快照`);
+      return true;
     }
 
     // =========================================================
@@ -8410,7 +8562,7 @@ export default {
               </ol>`;
           }
           if (fileBig) {
-            advice += `<div style="margin-top:4px;">同步檔本身偏大：可到「資產趨勢」頁使用「🧹 精簡舊自動快照」減少資料量；同步檔越小，每次同步讓儲存庫成長的幅度也越小。</div>`;
+            advice += `<div style="margin-top:4px;">同步檔本身偏大：可到「資產趨勢」頁，點快照清單的「管理」，使用「🧹 精簡舊自動快照」減少資料量；同步檔越小，每次同步讓儲存庫成長的幅度也越小。</div>`;
           }
           advice += `</div>`;
           parts.push(advice);
