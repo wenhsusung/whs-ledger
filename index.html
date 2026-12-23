@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -24,6 +24,25 @@
       document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute("content", dark ? "#171412" : "#1c1917");
+      // 字級：標準 std／大 lg（預設）／特大 xl
+      var fs = "lg";
+      try { fs = localStorage.getItem("smartLedger.fontScale") || "lg"; } catch (e) {}
+      if (fs !== "std" && fs !== "xl") fs = "lg";
+      document.documentElement.setAttribute("data-fs", fs);
+      document.documentElement.classList.toggle("fs-big", fs !== "std");
+      // 總覽畫面：簡潔 simple／完整 full（未選過時，手機用簡潔、平板用完整）
+      var dash = "", zoom = "1";
+      try {
+        dash = localStorage.getItem("smartLedger.dashMode") || "";
+        zoom = localStorage.getItem("smartLedger.pinchZoom") || "1";
+      } catch (e) {}
+      if (dash !== "simple" && dash !== "full") dash = Math.min(screen.width, screen.height) < 768 ? "simple" : "full";
+      document.documentElement.setAttribute("data-dash", dash);
+      // 雙指放大：預設允許，可在設定頁關閉
+      if (zoom === "0") {
+        var vp = document.querySelector('meta[name="viewport"]');
+        if (vp) vp.setAttribute("content", "width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover");
+      }
     })();
   </script>
   <script>
@@ -49,8 +68,8 @@
       --seg-active: #ffffff;
       --text: #1c1917;
       --text-2: #44403c;
-      --text-muted: #78716c;
-      --text-faint: #a8a29e;
+      --text-muted: #57534e;
+      --text-faint: #6f6862;
       --border: #e7e5e4;
       --border-strong: #d6d3d1;
       /* 主色：互動元素（按鈕、連結、選取狀態） */
@@ -106,8 +125,8 @@
       --seg-active: #403a35;
       --text: #f5f5f4;
       --text-2: #d6d3d1;
-      --text-muted: #a8a29e;
-      --text-faint: #78716c;
+      --text-muted: #c9c3be;
+      --text-faint: #a8a29e;
       --border: #35302c;
       --border-strong: #4a433e;
       --accent: #fb923c;
@@ -146,7 +165,13 @@
     }
     html[data-theme="dark"] img.settings-app-icon,
     html[data-theme="dark"] .brand-icon { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08); }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    /* ===== 字級（v3.5.0）：--f12 代表「標準字級為 12px 的文字」；越小的字放大比例越高 ===== */
+    :root { --f10: 10px; --f10-5: 10.5px; --f11: 11px; --f11-5: 11.5px; --f12: 12px; --f12-5: 12.5px; --f13: 13px; --f13-5: 13.5px; --f14: 14px; --f15: 15px; --f16: 16px; --f17: 17px; --f18: 18px; --f19: 19px; --f20: 20px; --f28: 28px; --f34: 34px; }
+    html[data-fs="lg"] { --f10: 13px; --f10-5: 13px; --f11: 14px; --f11-5: 14.5px; --f12: 15px; --f12-5: 15.5px; --f13: 16px; --f13-5: 16.5px; --f14: 17px; --f15: 18px; --f16: 19px; --f17: 20px; --f18: 21px; --f19: 22px; --f20: 23px; --f28: 34px; --f34: 40px; }
+    html[data-fs="xl"] { --f10: 15px; --f10-5: 15px; --f11: 16.5px; --f11-5: 17px; --f12: 17.5px; --f12-5: 18px; --f13: 18.5px; --f13-5: 19px; --f14: 20px; --f15: 21px; --f16: 22px; --f17: 23px; --f18: 24px; --f19: 25px; --f20: 26px; --f28: 38px; --f34: 46px; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+    /* manipulation：允許捲動與雙指放大，但停用「點兩下放大」以免誤觸 */
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
     html {
       height: 100%;
       height: 100dvh;
@@ -208,7 +233,7 @@
       width: 32px; height: 32px; border-radius: 8px;
       background: linear-gradient(135deg, #9a3412, #f59e0b);
       display: flex; align-items: center; justify-content: center;
-      font-weight: 800; font-size: 15px; color: #fff;
+      font-weight: 800; font-size: var(--f15); color: #fff;
       overflow: hidden; flex-shrink: 0;
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
     }
@@ -220,13 +245,13 @@
       display: block; object-fit: cover; flex-shrink: 0;
       box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
     }
-    .brand h1 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: 0.3px; }
+    .brand h1 { margin: 0; font-size: var(--f17); font-weight: 700; letter-spacing: 0.3px; }
     .header-actions { display: flex; align-items: center; gap: 8px; }
     .fx-pill, .sync-pill {
       background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.18);
       color: #e2e8f0;
-      font-size: 11.5px;
+      font-size: var(--f11-5);
       font-weight: 600;
       padding: 5px 8px;
       border-radius: 999px;
@@ -238,23 +263,10 @@
     .sync-pill.state-dirty { background: rgba(245, 158, 11, 0.24); border-color: rgba(251, 191, 36, 0.55); color: #fde68a; }
     .sync-pill.state-syncing { background: rgba(59, 130, 246, 0.28); border-color: rgba(96, 165, 250, 0.6); color: #bfdbfe; }
     .sync-pill.state-error { background: rgba(239, 68, 68, 0.26); border-color: rgba(248, 113, 113, 0.6); color: #fecaca; }
-    .btn-add-top {
-      background: var(--accent-bg);
-      color: var(--on-accent);
-      border: none;
-      border-radius: 999px;
-      padding: 6px 12px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      white-space: nowrap;
-      box-shadow: 0 2px 6px rgba(234, 88, 12, 0.45);
-    }
     @media (max-width: 400px) {
-      .brand h1 { font-size: 15px; }
+      .brand h1 { font-size: var(--f15); }
       .header-actions { gap: 5px; }
-      .fx-pill, .sync-pill { font-size: 10.5px; padding: 4px 6px; }
-      .btn-add-top { font-size: 11.5px; padding: 5px 9px; }
+      .fx-pill, .sync-pill { font-size: var(--f10-5); padding: 4px 6px; }
     }
     main { max-width: 720px; margin: 0 auto; padding: 14px 14px 28px; }
     .view { display: none; }
@@ -269,7 +281,7 @@
       box-shadow: var(--shadow);
     }
     .card-title {
-      font-size: 13px;
+      font-size: var(--f13);
       font-weight: 700;
       color: var(--text-muted);
       margin: 0 0 10px;
@@ -277,13 +289,39 @@
       align-items: center;
       justify-content: space-between;
     }
+    /* 可收合區塊（設定頁各項、總覽帳戶餘額） */
+    details.fold > summary { list-style: none; cursor: pointer; margin: -16px; padding: 14px 16px; border-radius: var(--radius); }
+    details.fold > summary::-webkit-details-marker { display: none; }
+    details.fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+    details.fold[open] > summary { margin-bottom: 0; padding-bottom: 10px; }
+    .fold-head { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+    .fold-text { flex: 1; min-width: 0; }
+    .fold-title { font-size: var(--f14); font-weight: 700; color: var(--text); }
+    .fold-sub { font-size: var(--f11); font-weight: 500; color: var(--text-muted); margin-top: 2px; }
+    .fold-chev { flex-shrink: 0; width: 1.5em; text-align: center; font-size: var(--f16); color: var(--accent); }
+    .badge[hidden] { display: none; }
+    details.fold[open] > summary .fold-chev { transform: rotate(90deg); }
+    .hero-more {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      border-radius: 999px;
+      min-height: 40px;
+      padding: 6px 14px;
+      font-size: var(--f12);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    html[data-dash="full"] .hero-more { display: none; }
+    .hero-card.open .hero-more { margin-bottom: 14px; }
+    html[data-dash="simple"] .hero-card:not(.open) .hero-grid { display: none; }
     .hero-card {
       background: var(--hero-bg);
       color: #fff;
       border: none;
     }
-    .hero-label { font-size: 12px; color: rgba(255, 255, 255, 0.66); display: flex; justify-content: space-between; align-items: center; }
-    .hero-value { font-size: 28px; font-weight: 800; margin: 6px 0 14px; letter-spacing: -0.5px; }
+    .hero-label { font-size: var(--f12); color: rgba(255, 255, 255, 0.86); display: flex; justify-content: space-between; align-items: center; }
+    .hero-value { font-size: var(--f28); font-weight: 800; margin: 6px 0 14px; letter-spacing: -0.5px; }
     .hero-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -296,9 +334,9 @@
       border-radius: 10px;
       padding: 10px;
     }
-    .hero-sub-title { font-size: 11px; color: rgba(255, 255, 255, 0.8); margin-bottom: 4px; }
-    .hero-sub-val { font-size: 15px; font-weight: 700; }
-    .hero-sub-note { font-size: 11px; color: rgba(255, 255, 255, 0.62); margin-top: 2px; }
+    .hero-sub-title { font-size: var(--f11); color: rgba(255, 255, 255, 0.9); margin-bottom: 4px; }
+    .hero-sub-val { font-size: var(--f15); font-weight: 700; }
+    .hero-sub-note { font-size: var(--f11); color: rgba(255, 255, 255, 0.82); margin-top: 2px; }
 
     .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .stat-box {
@@ -307,10 +345,10 @@
       border-radius: 10px;
       padding: 10px;
     }
-    .stat-box .lbl { font-size: 11px; color: var(--text-muted); }
-    .stat-box .val { font-size: 15px; font-weight: 700; margin-top: 3px; }
+    .stat-box .lbl { font-size: var(--f11); color: var(--text-muted); }
+    .stat-box .val { font-size: var(--f15); font-weight: 700; margin-top: 3px; }
 
-    .acc-group-title { font-size: 12px; font-weight: 700; color: var(--text-muted); margin: 10px 0 6px; }
+    .acc-group-title { font-size: var(--f12); font-weight: 700; color: var(--text-muted); margin: 10px 0 6px; }
     .acc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .acc-item {
       background: var(--surface-2);
@@ -318,11 +356,11 @@
       border-radius: 10px;
       padding: 10px 12px;
     }
-    .acc-name { font-size: 12px; font-weight: 600; color: var(--text); display: flex; align-items: center; justify-content: space-between; }
-    .acc-bal { font-size: 15px; font-weight: 700; margin-top: 4px; }
+    .acc-name { font-size: var(--f12); font-weight: 600; color: var(--text); display: flex; align-items: center; justify-content: space-between; }
+    .acc-bal { font-size: var(--f15); font-weight: 700; margin-top: 4px; }
     .badge {
       display: inline-block;
-      font-size: 10px;
+      font-size: var(--f10);
       font-weight: 700;
       padding: 2px 6px;
       border-radius: 6px;
@@ -345,7 +383,7 @@
       background: transparent;
       padding: 8px 10px;
       border-radius: 8px;
-      font-size: 13px;
+      font-size: var(--f13);
       font-weight: 700;
       color: var(--text-2);
       cursor: pointer;
@@ -375,7 +413,7 @@
       color: var(--text);
       border-radius: 9px;
       padding: 7px 12px;
-      font-size: 12px;
+      font-size: var(--f12);
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
@@ -398,8 +436,8 @@
       contain-intrinsic-size: auto 128px;
     }
     .holding-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-    .holding-sym { font-size: 16px; font-weight: 800; }
-    .holding-name { font-size: 12px; color: var(--text-muted); }
+    .holding-sym { font-size: var(--f16); font-weight: 800; }
+    .holding-name { font-size: var(--f12); color: var(--text-muted); }
     .holding-pnl { text-align: right; }
     .pnl-up { color: var(--gain); font-weight: 700; }
     .pnl-down { color: var(--loss); font-weight: 700; }
@@ -413,16 +451,16 @@
       margin-top: 10px;
       padding-top: 10px;
       border-top: 1px dashed var(--border);
-      font-size: 12px;
+      font-size: var(--f12);
     }
-    .metric-lbl { color: var(--text-muted); font-size: 11px; }
+    .metric-lbl { color: var(--text-muted); font-size: var(--f11); }
     .metric-val { font-weight: 700; margin-top: 2px; }
-    .quote-stamp { font-size: 10px; font-weight: 500; color: var(--text-muted); margin-top: 1px; white-space: nowrap; }
+    .quote-stamp { font-size: var(--f10); font-weight: 500; color: var(--text-muted); margin-top: 1px; white-space: nowrap; }
     .quote-stamp.stale { color: var(--red); font-weight: 700; }
-    .quote-health { font-size: 11px; line-height: 1.55; margin-top: 4px; color: var(--warn); }
+    .quote-health { font-size: var(--f11); line-height: 1.55; margin-top: 4px; color: var(--warn); }
     .quote-health:empty { display: none; }
     .quote-health div + div { margin-top: 2px; }
-    .worker-diag { font-size: 12px; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; line-height: 1.6; }
+    .worker-diag { font-size: var(--f12); color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; line-height: 1.6; }
     .worker-diag:empty { display: none; }
     .worker-diag table { width: 100%; border-collapse: collapse; margin-top: 4px; }
     .worker-diag td { padding: 2px 0; vertical-align: top; }
@@ -448,10 +486,10 @@
     }
     .tx-item:last-child { border-bottom: none; }
     .tx-main { flex: 1; min-width: 0; }
-    .tx-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tx-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    .tx-title { font-size: var(--f14); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tx-meta { font-size: var(--f11); color: var(--text-muted); margin-top: 2px; }
     .tx-right { text-align: right; white-space: nowrap; }
-    .tx-amt { font-size: 14px; font-weight: 700; }
+    .tx-amt { font-size: var(--f14); font-weight: 700; }
     .tx-actions {
       display: flex;
       align-items: center;
@@ -460,11 +498,11 @@
       margin-top: 2px;
     }
     .btn-edit-mini {
-      background: none; border: none; color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer; padding: 2px 6px;
+      background: none; border: none; color: var(--accent); font-size: var(--f12); font-weight: 600; cursor: pointer; padding: 2px 6px;
     }
     .btn-edit-mini:hover { text-decoration: underline; }
     .btn-del-mini {
-      background: none; border: none; color: var(--text-faint); font-size: 12px; cursor: pointer; padding: 2px 5px;
+      background: none; border: none; color: var(--text-faint); font-size: var(--f12); cursor: pointer; padding: 2px 5px;
     }
     .btn-del-mini:hover { color: var(--red); }
 
@@ -480,15 +518,55 @@
       border-bottom: 1px solid var(--border);
       border-radius: var(--radius) var(--radius) 0 0;
     }
-    .tx-toolbar .filter-pills { margin-bottom: 6px; padding-bottom: 2px; }
-    .tx-toolbar .form-group { margin-bottom: 0; }
-    .tx-period-pills .pill { padding: 4px 10px; font-size: 11.5px; }
+    .tx-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tx-filter-btn {
+      flex: 0 1 auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border: 1.5px solid var(--accent);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--accent);
+      font-size: var(--f13);
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+    .tx-filter-btn[aria-expanded="true"] { background: var(--accent-bg); border-color: var(--accent-bg); color: var(--on-accent); }
+    .tx-bar #tx-search { flex: 1 1 104px; width: auto; min-width: 0; min-height: 44px; }
+    /* 展開時浮在清單上方，工具列高度不變，畫面不會跳動 */
+    .tx-filter-panel {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      max-height: calc(100vh - 230px);
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 0 0 var(--radius) var(--radius);
+      padding: 12px 16px 14px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, .28);
+    }
+    .tx-filter-panel[hidden] { display: none; }
+    .tx-filter-cap { font-size: var(--f12); font-weight: 700; color: var(--text-muted); margin-bottom: 6px; }
+    .tx-filter-panel .filter-pills { flex-wrap: wrap; gap: 8px; margin-bottom: 14px; padding-bottom: 0; }
+    .tx-filter-panel .pill { min-height: 40px; }
+    .tx-filter-panel .tx-custom-range { margin: -4px 0 14px; }
+    @media (max-width: 480px) {
+      html[data-fs="xl"] .tx-custom-range { flex-wrap: wrap; }
+      html[data-fs="xl"] .tx-custom-range input { flex: 1 1 100%; }
+      html[data-fs="xl"] .tx-custom-range > span { display: none; }
+    }
     .tx-period-pills .pill.active { background: var(--strong-bg); border-color: var(--strong-bg); color: var(--on-strong); }
-    .tx-custom-range { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; color: var(--text-muted); }
+    .tx-custom-range { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: var(--f12); color: var(--text-muted); }
     .tx-custom-range[hidden] { display: none; }
-    .tx-custom-range input { flex: 1; min-width: 0; padding: 6px 8px; font-size: 13px; }
+    .tx-custom-range input { flex: 1; min-width: 0; padding: 6px 8px; font-size: max(16px, var(--f13)); }
     .tx-summary {
-      font-size: 12px;
+      font-size: var(--f12);
       color: var(--text-muted);
       background: var(--surface-2);
       border: 1px solid var(--border);
@@ -506,8 +584,8 @@
       .tx-sum-vals { display: grid; grid-template-columns: 1fr; gap: 1px; }
     }
     .tx-month-stats > span { white-space: nowrap; }
-    .tx-sum-note { font-size: 11px; color: var(--text-faint); margin-top: 2px; }
-    .tx-link { background: none; border: none; color: var(--accent); font-size: 12px; font-weight: 600; cursor: pointer; padding: 2px 4px; }
+    .tx-sum-note { font-size: var(--f11); color: var(--text-faint); margin-top: 2px; }
+    .tx-link { background: none; border: none; color: var(--accent); font-size: var(--f12); font-weight: 600; cursor: pointer; padding: 2px 4px; }
     .tx-month-head {
       position: sticky;
       top: var(--tx-toolbar-h, 0px);
@@ -529,30 +607,50 @@
     }
     .tx-month-head.static { cursor: default; }
     .tx-month-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-    .tx-month-title { font-size: 13px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 6px; }
-    .tx-month-chev { display: inline-block; width: 12px; color: var(--text-muted); font-size: 11px; }
-    .tx-month-stats { font-size: 11px; color: var(--text-muted); }
+    .tx-month-title { font-size: var(--f13); font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 6px; }
+    .tx-month-chev { display: inline-block; width: 12px; color: var(--text-muted); font-size: var(--f11); }
+    .tx-month-stats { font-size: var(--f11); color: var(--text-muted); }
     .tx-month + .tx-month { margin-top: -1px; }
     .tx-row-tap { cursor: pointer; padding: 7px 0; contain-intrinsic-size: auto 48px; -webkit-tap-highlight-color: rgba(234, 88, 12, .08); }
     .tx-row-tap .tx-title { line-height: 1.3; }
     .tx-row-tap .tx-meta { line-height: 1.35; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .tx-row-tap:active { background: var(--surface-2); }
     .tx-row-tap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-    .tx-row-chev { color: var(--border-strong); font-size: 20px; line-height: 1; flex-shrink: 0; margin-left: -4px; }
-    .tx-empty { text-align: center; font-size: 12px; color: var(--text-muted); padding: 18px 8px; line-height: 1.8; }
+    .tx-row-chev { color: var(--border-strong); font-size: var(--f20); line-height: 1; flex-shrink: 0; margin-left: -4px; }
+    .tx-empty { text-align: center; font-size: var(--f12); color: var(--text-muted); padding: 18px 8px; line-height: 1.8; }
     .tx-empty .btn { margin-top: 6px; }
+    /* 記一筆：懸浮在底部選單右上方，單手拇指可及 */
+    .fab-add {
+      position: absolute;
+      right: max(calc(16px + env(safe-area-inset-right)), calc(50% - 540px));
+      bottom: calc(100% + 14px);
+      min-height: 52px;
+      padding: 0 20px;
+      border: none;
+      border-radius: 999px;
+      background: var(--accent-bg);
+      color: var(--on-accent);
+      font-size: var(--f15);
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 4px 16px rgba(15, 23, 42, .32);
+      cursor: pointer;
+    }
+    .fab-add[hidden], body.tx-filter-open .fab-add, body.tx-filter-open .tx-top-btn { display: none; }
+    .fab-add:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+    .view { padding-bottom: 72px; }
+    #view-settings { padding-bottom: 0; }
     .tx-top-btn {
-      position: fixed;
-      right: calc(16px + env(safe-area-inset-right));
-      bottom: 90px;
-      z-index: 25;
+      position: absolute;
+      right: max(calc(16px + env(safe-area-inset-right)), calc(50% - 540px));
+      bottom: calc(100% + 76px);
       width: 44px;
       height: 44px;
       border-radius: 50%;
       border: 1px solid var(--border);
       background: var(--surface);
       color: var(--accent);
-      font-size: 20px;
+      font-size: var(--f20);
       font-weight: 700;
       box-shadow: 0 4px 14px rgba(15, 23, 42, .18);
       cursor: pointer;
@@ -589,14 +687,14 @@
     }
     .acc-manage-info { flex: 1; min-width: 0; }
     .acc-manage-title {
-      font-size: 13px;
+      font-size: var(--f13);
       font-weight: 700;
       display: flex;
       align-items: center;
       gap: 6px;
       flex-wrap: wrap;
     }
-    .acc-manage-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+    .acc-manage-sub { font-size: var(--f11); color: var(--text-muted); margin-top: 3px; }
     .acc-manage-actions { display: flex; gap: 6px; flex-shrink: 0; }
     .nav-item {
       background: none;
@@ -605,7 +703,7 @@
       flex-direction: column;
       align-items: center;
       gap: 3px;
-      font-size: 10.5px;
+      font-size: var(--f10-5);
       font-weight: 600;
       color: var(--text-muted);
       cursor: pointer;
@@ -634,7 +732,7 @@
       border: 1px solid var(--border-strong);
       border-radius: 10px;
       padding: 10px 12px;
-      font-size: 12px;
+      font-size: var(--f12);
     }
     .chart-inspector-head {
       display: flex;
@@ -648,7 +746,7 @@
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 6px 12px;
-      font-size: 11.5px;
+      font-size: var(--f11-5);
       color: var(--text-2);
     }
     .chart-legend-row {
@@ -657,7 +755,7 @@
       gap: 12px;
       align-items: center;
       margin-top: 8px;
-      font-size: 11px;
+      font-size: var(--f11);
       color: var(--text-muted);
     }
     .legend-dot {
@@ -671,11 +769,11 @@
     .mini-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 12px;
+      font-size: var(--f12);
     }
     .mini-table th {
       text-align: left;
-      font-size: 11px;
+      font-size: var(--f11);
       color: var(--text-muted);
       font-weight: 700;
       padding: 6px 4px;
@@ -701,8 +799,8 @@
     }
     .snap-item:last-child { border-bottom: none; }
     .snap-main { flex: 1; min-width: 0; }
-    .snap-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .snap-sub { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+    .snap-title { font-size: var(--f13); font-weight: 700; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .snap-sub { font-size: var(--f11); color: var(--text-muted); margin-top: 3px; }
     .alloc-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -714,7 +812,7 @@
       border: 1px solid var(--border);
       border-radius: 9px;
       padding: 8px 10px;
-      font-size: 11.5px;
+      font-size: var(--f11-5);
     }
     .alloc-item-top {
       display: flex;
@@ -723,7 +821,7 @@
       color: var(--text-muted);
     }
     .alloc-item-val {
-      font-size: 13px;
+      font-size: var(--f13);
       font-weight: 700;
       color: var(--text);
       margin-top: 2px;
@@ -750,7 +848,7 @@
       margin: 6px 0 4px;
     }
     .repo-size-meter > div { height: 100%; border-radius: 999px; transition: width .3s ease; }
-    .nav-icon { font-size: 18px; line-height: 1; }
+    .nav-icon { font-size: var(--f18); line-height: 1; }
 
     /* Modal */
     .modal-backdrop {
@@ -785,10 +883,10 @@
       align-items: center;
       margin-bottom: 12px;
     }
-    .modal-header h2 { margin: 0; font-size: 17px; }
+    .modal-header h2 { margin: 0; font-size: var(--f17); }
     .close-btn {
       background: var(--surface-3); color: var(--text); border: none; width: 30px; height: 30px;
-      border-radius: 50%; font-size: 16px; cursor: pointer;
+      border-radius: 50%; font-size: var(--f16); cursor: pointer;
     }
     .form-tabs {
       display: grid;
@@ -801,7 +899,7 @@
       background: var(--surface-2);
       padding: 8px 4px;
       border-radius: 9px;
-      font-size: 12px;
+      font-size: var(--f12);
       font-weight: 700;
       cursor: pointer;
       text-align: center;
@@ -818,13 +916,13 @@
     .form-group { margin-bottom: 11px; min-width: 0; }
     .form-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
     input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 40px; }
-    label { display: block; font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 4px; }
+    label { display: block; font-size: var(--f12); font-weight: 600; color: var(--text-2); margin-bottom: 4px; }
     input, select, textarea {
       width: 100%;
       padding: 9px 11px;
       border: 1px solid var(--border-strong);
       border-radius: 9px;
-      font-size: 14px;
+      font-size: max(16px, var(--f14)); /* 小於 16px 時，iOS 點選欄位會自動放大畫面 */
       background: var(--surface);
       color: var(--text);
     }
@@ -838,11 +936,11 @@
       border: 1px solid var(--border-strong);
       border-radius: 10px;
       padding: 10px 12px;
-      font-size: 12px;
+      font-size: var(--f12);
       margin-bottom: 12px;
     }
     .calc-preview-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
-    .calc-preview-row:last-child { margin-bottom: 0; font-weight: 700; font-size: 13px; border-top: 1px solid var(--border); padding-top: 4px; }
+    .calc-preview-row:last-child { margin-bottom: 0; font-weight: 700; font-size: var(--f13); border-top: 1px solid var(--border); padding-top: 4px; }
 
     .filter-pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px; }
     .pill {
@@ -850,7 +948,7 @@
       background: var(--surface);
       padding: 5px 11px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: var(--f12);
       font-weight: 600;
       white-space: nowrap;
       cursor: pointer;
@@ -861,7 +959,7 @@
       background: var(--code-bg);
       color: var(--code-text);
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 11px;
+      font-size: var(--f11);
       padding: 10px;
       border-radius: 10px;
       max-height: 180px;
@@ -878,7 +976,7 @@
       color: var(--toast-text);
       padding: 9px 16px;
       border-radius: 999px;
-      font-size: 13px;
+      font-size: var(--f13);
       font-weight: 600;
       z-index: 99;
       box-shadow: 0 4px 14px rgba(0,0,0,0.25);
@@ -888,7 +986,7 @@
     .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
     .preset-chip {
       background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent-soft-border);
-      border-radius: 6px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer;
+      border-radius: 6px; padding: 4px 8px; font-size: var(--f11); font-weight: 600; cursor: pointer;
     }
     .toggle-row {
       display: flex;
@@ -940,7 +1038,7 @@
       border-radius: 10px;
       padding: 9px 12px;
       margin-bottom: 11px;
-      font-size: 12px;
+      font-size: var(--f12);
     }
     .ipad-two-col, .ipad-col { display: block; }
 
@@ -956,7 +1054,7 @@
       margin-top: 6px;
     }
     .list-count-note {
-      font-size: 11px;
+      font-size: var(--f11);
       color: var(--text-muted);
       margin-bottom: 6px;
       display: flex;
@@ -970,11 +1068,10 @@
     @media (min-width: 768px) {
       header { padding: calc(12px + env(safe-area-inset-top)) 24px 12px; }
       .header-inner { max-width: 1080px; }
-      .brand h1 { font-size: 19px; }
-      .fx-pill, .sync-pill { font-size: 12.5px; padding: 6px 12px; }
-      .btn-add-top { font-size: 13.5px; padding: 7px 16px; }
+      .brand h1 { font-size: var(--f19); }
+      .fx-pill, .sync-pill { font-size: var(--f12-5); padding: 6px 12px; }
       main { max-width: 1080px; padding: 18px 24px 32px; }
-      .hero-value { font-size: 34px; }
+      .hero-value { font-size: var(--f34); }
       .hero-grid { gap: 14px; }
       .ipad-two-col {
         display: grid;
@@ -991,8 +1088,8 @@
       #portfolio-holdings-list .holding-card { margin-bottom: 0; }
       #portfolio-holdings-list .card { grid-column: 1 / -1; }
       .chart-inspector-grid { grid-template-columns: repeat(4, 1fr); }
-      .nav-item { font-size: 11.5px; }
-      .nav-icon { font-size: 20px; }
+      .nav-item { font-size: var(--f11-5); }
+      .nav-icon { font-size: var(--f20); }
       .modal-sheet { max-width: 580px; }
     }
     @media (min-width: 960px) {
@@ -1002,6 +1099,108 @@
         gap: 0 20px;
       }
       .acc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    /* ============================================================
+       大字級版面（v3.5.0）：字級為「大／特大」時 html 會有 fs-big
+       ============================================================ */
+    .amt-part { white-space: nowrap; }
+    .fs-big .btn, .fs-big .form-tab, .fs-big .seg-btn { min-height: 44px; }
+    .fs-big .pill, .fs-big .preset-chip { min-height: 38px; }
+    .fs-big input:not([type="checkbox"]), .fs-big select { min-height: 48px; }
+    .fs-big .close-btn { width: 44px; height: 44px; flex-shrink: 0; }
+    .fs-big .btn-edit-mini, .fs-big .btn-del-mini, .fs-big .tx-link { min-height: 40px; padding: 6px 8px; }
+    .fs-big .btn-edit-mini:last-child, .fs-big .btn-del-mini:last-child { margin-right: -8px; }
+    .fs-big .brand-icon { width: 38px; height: 38px; }
+    .fs-big .toast { width: max-content; max-width: calc(100vw - 28px); border-radius: 16px; top: calc(78px + env(safe-area-inset-top)); }
+    .fs-big .card-title { flex-wrap: wrap; gap: 4px 10px; }
+    .fs-big .hero-label { flex-wrap: wrap; gap: 2px 10px; }
+    .fs-big .calc-preview-row { gap: 10px; }
+    .fs-big .calc-preview-row > span:last-child { text-align: right; }
+    .fs-big .tx-row-chev { font-size: 26px; color: var(--text-faint); }
+    .fs-big li, .fs-big p, .fs-big code { overflow-wrap: anywhere; }
+    .fs-big .toggle-switch { width: 52px; height: 30px; }
+    .fs-big .toggle-slider::before { width: 24px; height: 24px; }
+    .fs-big .toggle-switch input:checked + .toggle-slider::before { transform: translateX(22px); }
+
+    /* 紀錄列：標題獨佔一行，不再被金額擠成「…」 */
+    .fs-big .tx-item { flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 11px 0; }
+    .fs-big .tx-main { display: contents; }
+    .fs-big .tx-title { flex: 1 1 100%; white-space: normal; overflow-wrap: anywhere; }
+    .fs-big .tx-meta { flex: 0 1 auto; max-width: 100%; white-space: normal; }
+    /* 說明與金額放得下就同一行，放不下時金額移到下一行靠右 */
+    .fs-big .tx-right { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 6px; max-width: 100%; }
+    .fs-big .tx-amt { white-space: normal; text-align: right; }
+    .fs-big .tx-item > .tx-actions { margin-left: auto; }
+    .fs-big .tx-row-tap { position: relative; padding-right: 20px; }
+    .fs-big .tx-row-tap .tx-row-chev { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); margin: 0; }
+    .fs-big .seg-btn { word-break: keep-all; padding-left: 3px; padding-right: 3px; }
+    .fs-big #view-trends .filter-pills { flex-wrap: wrap; }
+    .fs-big .chart-inspector-head { flex-wrap: wrap; gap: 2px 10px; }
+    .fs-big .chart-inspector-head > span { white-space: nowrap; }
+
+    /* 表單：標籤換行時輸入框仍對齊；儲存鈕固定在視窗底部 */
+    .fs-big .form-row { align-items: end; }
+    .fs-big .modal-sheet .form-actions {
+      position: sticky;
+      bottom: calc(-22px - env(safe-area-inset-bottom));
+      z-index: 3;
+      background: var(--surface);
+      margin: 0 -16px;
+      padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 767px) {
+      .fs-big .hero-grid, .fs-big .acc-grid, .fs-big .stat-row,
+      .fs-big .chart-inspector-grid { grid-template-columns: minmax(0, 1fr); }
+      .fs-big .stat-box {
+        display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; flex-wrap: wrap;
+      }
+      .fs-big .stat-box .val { margin-top: 0; margin-left: auto; text-align: right; }
+      .fs-big .acc-item { display: flex; justify-content: space-between; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+      .fs-big .acc-name { gap: 8px; }
+      .fs-big .acc-bal { margin-top: 0; margin-left: auto; }
+      .fs-big .holding-top { flex-direction: column; gap: 6px; }
+      .fs-big .holding-pnl { text-align: left; }
+      .fs-big .holding-metrics { grid-template-columns: 1fr 1fr; gap: 12px; }
+      .fs-big .holding-metrics > div { text-align: left !important; }
+      .fs-big .form-tabs { grid-template-columns: 1fr 1fr; }
+      .fs-big .acc-manage-item { flex-direction: column; align-items: stretch; }
+      .fs-big .acc-manage-actions .btn { flex: 1; justify-content: center; }
+      .fs-big .snap-item { flex-direction: column; align-items: stretch; gap: 2px; }
+      .fs-big .snap-item > .tx-actions { flex-direction: row !important; align-items: center !important; justify-content: flex-end; }
+      html[data-fs="xl"] .alloc-grid, html[data-fs="xl"] .form-row { grid-template-columns: minmax(0, 1fr); }
+      .fs-big #cash-form .form-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+      html[data-fs="xl"] .form-row { gap: 0; }
+    }
+    @media (max-width: 1023px) {
+      /* 月度現金流表：每月一塊，欄名在左、金額在右 */
+      .fs-big .mini-table thead { display: none; }
+      .fs-big .mini-table, .fs-big .mini-table tbody, .fs-big .mini-table tr { display: block; }
+      .fs-big .mini-table tr { padding: 8px 0; border-bottom: 1px solid var(--border); }
+      .fs-big .mini-table tr:last-child { border-bottom: none; }
+      .fs-big .mini-table td, .fs-big .mini-table td.num { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; border: none; }
+      .fs-big .mini-table td.num::before { color: var(--text-muted); font-weight: 500; }
+      .fs-big .mini-table td:first-child { justify-content: flex-start; }
+      .fs-big .mini-table td:nth-child(2)::before { content: "已實現損益"; }
+      .fs-big .mini-table td:nth-child(3)::before { content: "實領股息"; }
+      .fs-big .mini-table td:nth-child(4)::before { content: "合計落袋"; }
+    }
+    @media (min-width: 768px) and (max-width: 1023px) {
+      .fs-big .ipad-col .stat-row, .fs-big .ipad-col .acc-grid { grid-template-columns: minmax(0, 1fr); }
+      .fs-big .ipad-col .stat-box, .fs-big .ipad-col .acc-item { display: flex; justify-content: space-between; align-items: center; gap: 4px 12px; flex-wrap: wrap; }
+      .fs-big .ipad-col .stat-box .val, .fs-big .ipad-col .acc-bal { margin: 0 0 0 auto; }
+      .fs-big .ipad-col .acc-name { gap: 8px; }
+      .fs-big #portfolio-holdings-list .holding-top { flex-direction: column; gap: 6px; }
+      .fs-big #portfolio-holdings-list .holding-pnl { text-align: left; }
+      .fs-big #portfolio-holdings-list .holding-metrics { grid-template-columns: 1fr 1fr; gap: 12px; }
+      .fs-big #portfolio-holdings-list .holding-metrics > div { text-align: left !important; }
+      .fs-big .chart-inspector-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 480px) {
+      /* 匯率改由總覽卡片的「採用匯率」點擊修改，標題列留給程式名稱與同步狀態 */
+      .fs-big .fx-pill { display: none; }
     }
   </style>
 </head>
@@ -1015,7 +1214,6 @@
       <div class="header-actions">
         <button id="header-sync-btn" class="sync-pill" onclick="onHeaderSyncClick()" title="雲端同步狀態（點擊立即同步或設定）">☁️ 未設定</button>
         <button id="header-fx-btn" class="fx-pill" onclick="quickEditFxRate()" title="點擊微調美元匯率">USD/TWD 32.45</button>
-        <button class="btn-add-top" onclick="openEntryModal()">＋ 記一筆</button>
       </div>
     </div>
   </header>
@@ -1029,9 +1227,10 @@
       <div class="card hero-card">
         <div class="hero-label">
           <span>總資產淨值（折合台幣 TWD）</span>
-          <span id="hero-fx-note" style="font-size:11px;color:#fdba74;">匯率 32.45</span>
+          <span id="hero-fx-note" role="button" tabindex="0" title="點一下修改匯率" onclick="quickEditFxRate()" onkeydown="if(event.key==='Enter')quickEditFxRate()" style="cursor:pointer;font-size:var(--f11);color:#fdba74;">匯率 32.45</span>
         </div>
         <div id="dash-net-worth" class="hero-value">NT$ 0</div>
+        <button type="button" id="hero-more-btn" class="hero-more" aria-expanded="false" onclick="toggleHeroDetail()">台幣／美金明細 ▾</button>
         <div class="hero-grid">
           <div class="hero-sub-box">
             <div class="hero-sub-title">🇹🇼 台幣總資產（現金＋台股）</div>
@@ -1051,7 +1250,7 @@
           <div class="card">
             <div class="card-title">
               <span>本月日常收支（已排除買股與換匯；美金依目前匯率折算）</span>
-              <span id="dash-month-label" style="font-size:12px;">2026-12</span>
+              <span id="dash-month-label" style="font-size:var(--f12);">2026-12</span>
             </div>
             <div class="stat-row">
               <div class="stat-box">
@@ -1073,23 +1272,27 @@
           <div class="card">
             <div class="card-title">
               <span>最近 6 筆紀錄</span>
-              <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="switchView('transactions')">查看全部</button>
+              <button class="btn" style="padding:3px 8px;font-size:var(--f11);" onclick="switchView('transactions')">查看全部</button>
             </div>
             <div id="dash-recent-list"></div>
           </div>
         </div>
 
         <div class="ipad-col">
-          <div class="card">
-            <div class="card-title">
-              <span>資金與交割帳戶餘額</span>
-              <button class="btn" style="padding:3px 8px;font-size:11px;" onclick="openAccountManager()">管理帳戶</button>
-            </div>
+          <details class="card fold" id="dash-accounts-card">
+            <summary><div class="fold-head">
+              <div class="fold-text">
+                <div class="fold-title">資金與交割帳戶餘額</div>
+                <div class="fold-sub" id="dash-acc-count">共 0 個帳戶</div>
+              </div>
+              <span class="fold-chev" aria-hidden="true">▸</span>
+            </div></summary>
             <div class="acc-group-title">🇹🇼 台幣帳戶（TWD）</div>
             <div id="dash-accounts-twd" class="acc-grid"></div>
             <div class="acc-group-title" style="margin-top:12px;">🇺🇸 美金外幣與複委託交割帳戶（USD）</div>
             <div id="dash-accounts-usd" class="acc-grid"></div>
-          </div>
+            <button type="button" class="btn" style="width:100%;justify-content:center;margin-top:12px;" onclick="openAccountManager()">管理帳戶</button>
+          </details>
         </div>
       </div>
     </section>
@@ -1103,10 +1306,10 @@
 
       <div class="sync-bar">
         <div>
-          <div style="font-size:12px;font-weight:700;">
+          <div style="font-size:var(--f12);font-weight:700;">
             行情狀態：<span id="quote-status-badge" class="badge badge-gray">離線手動</span>
           </div>
-          <div id="quote-updated-at" style="font-size:11px;color:var(--text-muted);margin-top:2px;">尚未同步最新報價</div>
+          <div id="quote-updated-at" style="font-size:var(--f11);color:var(--text-muted);margin-top:2px;">尚未同步最新報價</div>
           <div id="quote-health" class="quote-health"></div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -1118,7 +1321,7 @@
       <div class="card">
         <div class="card-title">
           <span id="port-summary-title">台股投資組合摘要</span>
-          <span id="port-summary-sub" style="font-size:11px;color:var(--accent);"></span>
+          <span id="port-summary-sub" style="font-size:var(--f11);color:var(--accent);"></span>
         </div>
         <div class="stat-row">
           <div class="stat-box">
@@ -1166,7 +1369,7 @@
       <div class="card">
         <div class="card-title">
           <span id="trend-card-title">總資產淨值走勢 (TWD)</span>
-          <span id="trend-card-sub" style="font-size:11px;color:var(--accent);">點擊圖表節點檢視當日明細</span>
+          <span id="trend-card-sub" style="font-size:var(--f11);color:var(--accent);">點擊圖表節點檢視當日明細</span>
         </div>
         <div class="stat-row" style="margin-bottom:12px;">
           <div class="stat-box">
@@ -1179,7 +1382,7 @@
           </div>
           <div class="stat-box">
             <div class="lbl">區間高 / 低</div>
-            <div id="trend-stat-hilo" class="val" style="font-size:12px;line-height:1.35;">--</div>
+            <div id="trend-stat-hilo" class="val" style="font-size:var(--f12);line-height:1.35;">--</div>
           </div>
         </div>
         <div id="trend-chart-container" class="chart-shell"></div>
@@ -1191,7 +1394,7 @@
         <div class="card">
           <div class="card-title">
             <span>🥧 當下資產配置結構</span>
-            <span id="trend-alloc-fx" style="font-size:11px;color:var(--text-muted);"></span>
+            <span id="trend-alloc-fx" style="font-size:var(--f11);color:var(--text-muted);"></span>
           </div>
           <div id="trend-allocation-wrap"></div>
         </div>
@@ -1199,7 +1402,7 @@
         <div class="card">
           <div class="card-title">
             <span>📅 月度投資現金流（已實現損益 ＋ 實領股息）</span>
-            <span style="font-size:11px;color:var(--text-muted);">即時由交易紀錄彙整</span>
+            <span style="font-size:var(--f11);color:var(--text-muted);">即時由交易紀錄彙整</span>
           </div>
           <div id="trend-monthly-table-wrap"></div>
         </div>
@@ -1209,12 +1412,12 @@
         <div class="card-title" style="flex-wrap:wrap;gap:8px;">
           <span>🗂️ 歷史資產快照管理</span>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn" style="padding:4px 9px;font-size:11px;" onclick="manualUpdateTodaySnapshot()">📸 更新今日快照</button>
-            <button type="button" class="btn" style="padding:4px 9px;font-size:11px;" onclick="compactOldAutoSnapshots()">🧹 精簡舊自動快照</button>
-            <button type="button" class="btn btn-primary" style="padding:4px 9px;font-size:11px;" onclick="openSnapshotModal(null)">＋ 補登歷史快照</button>
+            <button type="button" class="btn" style="padding:4px 9px;font-size:var(--f11);" onclick="manualUpdateTodaySnapshot()">📸 更新今日快照</button>
+            <button type="button" class="btn" style="padding:4px 9px;font-size:var(--f11);" onclick="compactOldAutoSnapshots()">🧹 精簡舊自動快照</button>
+            <button type="button" class="btn btn-primary" style="padding:4px 9px;font-size:var(--f11);" onclick="openSnapshotModal(null)">＋ 補登歷史快照</button>
           </div>
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin-bottom:8px;">
+        <div style="font-size:var(--f11);color:var(--text-muted);margin-bottom:8px;">
           每次同步報價或記帳時會自動記錄今日快照；你也可以點擊「＋ 補登歷史快照」手動輸入過去各月底的資產與投資數據，快速建立完整趨勢曲線。
         </div>
         <div id="trend-snapshots-list"></div>
@@ -1225,27 +1428,33 @@
     <section id="view-transactions" class="view">
       <div class="card tx-card">
         <div class="tx-toolbar" id="tx-toolbar">
-          <div class="filter-pills">
-            <button class="pill active" data-filter="ALL" onclick="setTxFilter('ALL', this)">全部紀錄</button>
-            <button class="pill" data-filter="CASH" onclick="setTxFilter('CASH', this)">日常收支</button>
-            <button class="pill" data-filter="TRANSFER" onclick="setTxFilter('TRANSFER', this)">跨幣別／轉帳</button>
-            <button class="pill" data-filter="TW_STOCK" onclick="setTxFilter('TW_STOCK', this)">🇹🇼 台股</button>
-            <button class="pill" data-filter="US_STOCK" onclick="setTxFilter('US_STOCK', this)">🇺🇸 美股複委託</button>
+          <div class="tx-bar">
+            <button type="button" id="tx-filter-btn" class="tx-filter-btn" aria-expanded="false" aria-controls="tx-filter-panel" onclick="toggleTxFilterPanel()"><span id="tx-filter-label">本月・全部紀錄</span><span id="tx-filter-chev" aria-hidden="true">▾</span></button>
+            <input type="search" id="tx-search" enterkeyhint="search" autocomplete="off" placeholder="搜尋…" aria-label="搜尋股號、分類、帳戶或備註" title="可搜尋股號、分類、帳戶或備註" oninput="onTxSearchInput()" />
           </div>
-          <div class="filter-pills tx-period-pills">
-            <button class="pill active" data-period="MONTH" onclick="setTxPeriod('MONTH')">本月</button>
-            <button class="pill" data-period="3M" onclick="setTxPeriod('3M')">近 3 個月</button>
-            <button class="pill" data-period="YEAR" onclick="setTxPeriod('YEAR')">今年</button>
-            <button class="pill" data-period="ALL" onclick="setTxPeriod('ALL')">全部</button>
-            <button class="pill" data-period="CUSTOM" onclick="setTxPeriod('CUSTOM')">自訂</button>
-          </div>
-          <div class="tx-custom-range" id="tx-custom-range" hidden>
-            <input type="date" id="tx-from" aria-label="起始日期" onchange="onTxCustomRangeChange()" />
-            <span>～</span>
-            <input type="date" id="tx-to" aria-label="結束日期" onchange="onTxCustomRangeChange()" />
-          </div>
-          <div class="form-group">
-            <input type="text" id="tx-search" placeholder="搜尋股號、分類、帳戶或備註..." oninput="onTxSearchInput()" />
+          <div id="tx-filter-panel" class="tx-filter-panel" hidden>
+            <div class="tx-filter-cap">期間</div>
+            <div class="filter-pills tx-period-pills">
+              <button class="pill active" data-period="MONTH" onclick="setTxPeriod('MONTH')">本月</button>
+              <button class="pill" data-period="3M" onclick="setTxPeriod('3M')">近 3 個月</button>
+              <button class="pill" data-period="YEAR" onclick="setTxPeriod('YEAR')">今年</button>
+              <button class="pill" data-period="ALL" onclick="setTxPeriod('ALL')">全部</button>
+              <button class="pill" data-period="CUSTOM" onclick="setTxPeriod('CUSTOM')">自訂</button>
+            </div>
+            <div class="tx-custom-range" id="tx-custom-range" hidden>
+              <input type="date" id="tx-from" aria-label="起始日期" onchange="onTxCustomRangeChange()" />
+              <span>～</span>
+              <input type="date" id="tx-to" aria-label="結束日期" onchange="onTxCustomRangeChange()" />
+            </div>
+            <div class="tx-filter-cap">紀錄類型</div>
+            <div class="filter-pills">
+              <button class="pill active" data-filter="ALL" onclick="setTxFilter('ALL', this)">全部紀錄</button>
+              <button class="pill" data-filter="CASH" onclick="setTxFilter('CASH', this)">日常收支</button>
+              <button class="pill" data-filter="TRANSFER" onclick="setTxFilter('TRANSFER', this)">跨幣別／轉帳</button>
+              <button class="pill" data-filter="TW_STOCK" onclick="setTxFilter('TW_STOCK', this)">🇹🇼 台股</button>
+              <button class="pill" data-filter="US_STOCK" onclick="setTxFilter('US_STOCK', this)">🇺🇸 美股複委託</button>
+            </div>
+            <button type="button" id="tx-filter-done" class="btn btn-primary" style="width:100%;justify-content:center;" onclick="toggleTxFilterPanel(false)">完成</button>
           </div>
         </div>
         <div id="tx-summary" class="tx-summary"></div>
@@ -1255,14 +1464,60 @@
 
     <!-- 4. 設定與備份 Settings -->
     <section id="view-settings" class="view">
-      <div class="card" style="border-left:4px solid var(--accent);">
+      <details class="card fold" data-sec="look">
+        <summary><div class="fold-head">
+          <div class="fold-text">
+            <div class="fold-title">🌓 外觀與字級</div>
+            <div class="fold-sub">文字大小、總覽畫面・<span id="set-theme-desc">跟隨系統</span></div>
+          </div>
+          <span class="fold-chev" aria-hidden="true">▸</span>
+        </div></summary>
+        <div style="font-size:var(--f13);font-weight:700;margin-bottom:5px;">文字大小</div>
+        <div class="seg-control seg-control-3">
+          <button type="button" id="font-scale-std" class="seg-btn" onclick="setFontScale('std')">標準</button>
+          <button type="button" id="font-scale-lg" class="seg-btn active" onclick="setFontScale('lg')">大</button>
+          <button type="button" id="font-scale-xl" class="seg-btn" onclick="setFontScale('xl')">特大</button>
+        </div>
+        <div style="font-size:var(--f13);font-weight:700;margin-bottom:5px;">總覽畫面</div>
+        <div class="seg-control">
+          <button type="button" id="dash-mode-simple" class="seg-btn" onclick="setDashMode('simple')">簡潔</button>
+          <button type="button" id="dash-mode-full" class="seg-btn" onclick="setDashMode('full')">完整</button>
+        </div>
+        <div style="font-size:var(--f13);font-weight:700;margin-bottom:5px;">畫面顏色</div>
+        <div class="seg-control seg-control-3" style="margin-bottom:4px;">
+          <button type="button" id="theme-mode-auto" class="seg-btn active" onclick="setThemeMode('auto')">📱 跟隨系統</button>
+          <button type="button" id="theme-mode-light" class="seg-btn" onclick="setThemeMode('light')">☀️ 淺色</button>
+          <button type="button" id="theme-mode-dark" class="seg-btn" onclick="setThemeMode('dark')">🌙 深色</button>
+        </div>
+        <div class="toggle-row" style="margin-top:12px;">
+          <div>
+            <div style="font-size:var(--f12-5);font-weight:700;">允許雙指放大畫面</div>
+            <div style="font-size:var(--f11);color:var(--text-muted);">若捲動時常不小心放大，可以關閉</div>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="pinch-zoom-toggle" aria-label="允許雙指放大畫面" checked onchange="setPinchZoom(this.checked)" />
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+        <div style="font-size:var(--f11);color:var(--text-muted);">
+          以上設定只套用在這台裝置，不會同步到其他裝置。選「跟隨系統」時，會隨 iPhone／iPad 的淺色或深色模式自動切換。
+        </div>
+      </details>
+      <details class="card fold" data-sec="about">
+        <summary><div class="fold-head">
+          <div class="fold-text">
+            <div class="fold-title">ℹ️ 版本與更新</div>
+            <div class="fold-sub">目前 <span id="app-version-badge">v3.6.0</span>・重新載入以套用更新</div>
+          </div>
+          <span class="fold-chev" aria-hidden="true">▸</span>
+        </div></summary>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <div style="display:flex;align-items:center;gap:11px;">
             <img id="settings-icon-preview" class="settings-app-icon" alt="智慧記帳本圖示" />
             <div>
-              <div style="font-size:14px;font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
-              <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
-                目前版本：<strong id="app-version-top" style="color:var(--text);">v3.4.0</strong>（支援台股＋台北富邦美股複委託）
+              <div style="font-size:var(--f14);font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
+              <div style="font-size:var(--f12);color:var(--text-muted);margin-top:2px;">
+                目前版本：<strong id="app-version-top" style="color:var(--text);">v3.6.0</strong>（支援台股＋台北富邦美股複委託）
               </div>
             </div>
           </div>
@@ -1271,32 +1526,34 @@
             <button class="btn btn-dark" onclick="forceReloadApp()">🔄 重新載入頁面（套用最新更新）</button>
           </div>
         </div>
-        <div style="font-size:11px;color:var(--text-2);margin-top:8px;background:var(--surface-2);padding:8px 10px;border-radius:8px;">
+        <div style="font-size:var(--f11);color:var(--text-2);margin-top:8px;background:var(--surface-2);padding:8px 10px;border-radius:8px;">
           🔒 <strong>本機優先 ＋ Gzip 壓縮端對端加密同步</strong>：日常帳務皆存於本機 IndexedDB 離線秒開；啟用 GitHub 私人庫同步時，資料會先於瀏覽器經 Gzip 壓縮並以 AES-256-GCM 加密才上傳（支援至 100 MB 與 ETag 快速略過），憑證與密碼絕不上傳雲端。
         </div>
-        <div id="offline-shell-status" style="font-size:11px;margin-top:6px;padding:7px 10px;border-radius:8px;background:var(--surface-2);color:var(--text-2);line-height:1.5;">📴 離線啟動：檢查中…</div>
-      </div>
+        <div id="offline-shell-status" style="font-size:var(--f11);margin-top:6px;padding:7px 10px;border-radius:8px;background:var(--surface-2);color:var(--text-2);line-height:1.5;">📴 離線啟動：檢查中…</div>
+      </details>
 
       <div class="ipad-two-col">
       <div class="ipad-col">
-      <div class="card" id="settings-sync-card" style="border-top:3px solid #10b981;">
-        <div class="card-title">
-          <span>☁️ iPhone / iPad 跨裝置加密同步（GitHub 私人庫）</span>
-          <span id="sync-card-badge" class="badge badge-gray">尚未設定</span>
-        </div>
-
+      <details class="card fold" id="settings-sync-card" data-sec="sync">
+        <summary><div class="fold-head">
+          <div class="fold-text">
+            <div class="fold-title">☁️ iPhone / iPad 跨裝置加密同步（GitHub 私人庫）</div>
+            <div class="fold-sub"><span id="sync-card-badge" class="badge badge-gray">尚未設定</span> <span id="sync-card-alert" class="badge" style="background:var(--red);color:var(--surface);" hidden>儲存庫容量需要處理</span></div>
+          </div>
+          <span class="fold-chev" aria-hidden="true">▸</span>
+        </div></summary>
         <div class="sync-status-banner">
           <div>
             <div style="font-weight:700;color:var(--text);" id="sync-status-text">尚未綁定 GitHub 私人儲存庫</div>
-            <div style="font-size:11px;color:var(--text-muted);margin-top:2px;" id="sync-last-time">設定完成後可於 iPhone 與 iPad 自動雙向同步</div>
+            <div style="font-size:var(--f11);color:var(--text-muted);margin-top:2px;" id="sync-last-time">設定完成後可於 iPhone 與 iPad 自動雙向同步</div>
           </div>
           <button type="button" id="btn-sync-now" class="btn btn-primary" onclick="syncWithCloud({ silent: false, reason: 'manual' })">🔄 立即同步</button>
         </div>
 
         <div class="toggle-row">
           <div>
-            <div style="font-size:12.5px;font-weight:700;">自動同步（開啟自動拉取 ＋ 編輯後自動上傳）</div>
-            <div style="font-size:11px;color:var(--text-muted);">返回前景透過 ETag 快速檢查同步，記帳修改後 15 秒批次壓縮加密上傳</div>
+            <div style="font-size:var(--f12-5);font-weight:700;">自動同步（開啟自動拉取 ＋ 編輯後自動上傳）</div>
+            <div style="font-size:var(--f11);color:var(--text-muted);">返回前景透過 ETag 快速檢查同步，記帳修改後 15 秒批次壓縮加密上傳</div>
           </div>
           <label class="toggle-switch">
             <input type="checkbox" id="sync-auto-toggle" checked onchange="onToggleAutoSync()" />
@@ -1344,13 +1601,13 @@
 
         <div id="repo-size-box" style="border:1px solid var(--border);border-radius:10px;padding:9px 11px;margin-bottom:10px;background:var(--surface-2);">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-            <strong style="font-size:13px;color:var(--text);">📦 GitHub 儲存庫容量</strong>
-            <button type="button" class="btn" id="btn-repo-size" style="padding:4px 9px;font-size:11px;" onclick="checkRepoSize({ silent: false })">🔄 立即檢查</button>
+            <strong style="font-size:var(--f13);color:var(--text);">📦 GitHub 儲存庫容量</strong>
+            <button type="button" class="btn" id="btn-repo-size" style="padding:4px 9px;font-size:var(--f11);" onclick="checkRepoSize({ silent: false })">🔄 立即檢查</button>
           </div>
-          <div id="repo-size-body" style="font-size:12px;color:var(--text-2);line-height:1.6;margin-top:4px;">完成 GitHub 同步設定後即可檢查。</div>
+          <div id="repo-size-body" style="font-size:var(--f12);color:var(--text-2);line-height:1.6;margin-top:4px;">完成 GitHub 同步設定後即可檢查。</div>
         </div>
 
-        <details style="font-size:12px;color:var(--text-2);">
+        <details style="font-size:var(--f12);color:var(--text-2);">
           <summary style="cursor:pointer;font-weight:600;color:var(--accent);">進階維護與首次設定說明（強制覆蓋／清除憑證）</summary>
           <ol style="padding-left:18px;margin:8px 0;line-height:1.6;">
             <li>至 GitHub 新建一個 <strong>Private（私人）</strong>儲存庫（例如 <code>smart-ledger-data</code>），勾選 Add a README file。</li>
@@ -1366,17 +1623,20 @@
             <button type="button" class="btn" onclick="clearLocalSyncConfig()">🧹 清除本機同步設定</button>
           </div>
         </details>
-      </div>
+      </details>
 
-      <div class="card" id="settings-accounts-card">
-        <div class="card-title">
-          <span>💳 帳戶清單管理（編輯名稱／修正餘額）</span>
-          <span id="settings-acc-count" style="font-size:11px;color:var(--accent);">共 0 個帳戶</span>
-        </div>
+      <details class="card fold" id="settings-accounts-card" data-sec="accounts">
+        <summary><div class="fold-head">
+          <div class="fold-text">
+            <div class="fold-title">💳 帳戶清單管理</div>
+            <div class="fold-sub"><span id="settings-acc-count">共 0 個帳戶</span>・新增、改名、修正餘額</div>
+          </div>
+          <span class="fold-chev" aria-hidden="true">▸</span>
+        </div></summary>
         <div id="settings-accounts-list" style="margin-bottom:14px;"></div>
 
         <div style="border-top:1px dashed var(--border);padding-top:12px;">
-          <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:8px;">＋ 新增資金／外幣交割帳戶</div>
+          <div style="font-size:var(--f12);font-weight:700;color:var(--text-muted);margin-bottom:8px;">＋ 新增資金／外幣交割帳戶</div>
           <div class="form-row">
             <div class="form-group">
               <label>帳戶名稱</label>
@@ -1404,41 +1664,36 @@
             </div>
           </div>
         </div>
-      </div>
+      </details>
 
       </div>
       <div class="ipad-col">
-      <div class="card">
-        <div class="card-title">
-          <span>🌓 外觀</span>
-          <span id="set-theme-desc" style="font-size:11px;color:var(--accent);">跟隨系統</span>
-        </div>
-        <div class="seg-control seg-control-3" style="margin-bottom:4px;">
-          <button type="button" id="theme-mode-auto" class="seg-btn active" onclick="setThemeMode('auto')">📱 跟隨系統</button>
-          <button type="button" id="theme-mode-light" class="seg-btn" onclick="setThemeMode('light')">☀️ 淺色</button>
-          <button type="button" id="theme-mode-dark" class="seg-btn" onclick="setThemeMode('dark')">🌙 深色</button>
-        </div>
-        <div style="font-size:11px;color:var(--text-muted);">
-          只套用在這台裝置，不會同步到其他裝置。選「跟隨系統」時，會隨 iPhone／iPad 的淺色或深色模式自動切換。
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-title">
-          <span>🎨 投資損益漲跌配色慣例</span>
-          <span id="set-pnl-color-desc" style="font-size:11px;color:var(--accent);">台股紅漲綠跌｜美股綠漲紅跌</span>
-        </div>
+      <details class="card fold" data-sec="pnl">
+        <summary><div class="fold-head">
+          <div class="fold-text">
+            <div class="fold-title">🎨 投資損益漲跌配色</div>
+            <div class="fold-sub"><span id="set-pnl-color-desc">台股紅漲綠跌｜美股綠漲紅跌</span></div>
+          </div>
+          <span class="fold-chev" aria-hidden="true">▸</span>
+        </div></summary>
         <div class="seg-control seg-control-3" style="margin-bottom:4px;">
           <button type="button" id="color-mode-AUTO" class="seg-btn active" onclick="setPnlColorMode('AUTO')">🇹🇼紅 / 🇺🇸綠</button>
           <button type="button" id="color-mode-TW_ALL" class="seg-btn" onclick="setPnlColorMode('TW_ALL')">🔴 皆紅漲綠跌</button>
           <button type="button" id="color-mode-US_ALL" class="seg-btn" onclick="setPnlColorMode('US_ALL')">🟢 皆綠漲紅跌</button>
         </div>
-        <div style="font-size:11px;color:var(--text-muted);">
+        <div style="font-size:var(--f11);color:var(--text-muted);">
           預設「🇹🇼紅 / 🇺🇸綠」會自動依市場套用券商 App 習慣（台股紅漲、美股綠漲），亦可隨時在「投資庫存」頁面一鍵切換。
         </div>
-      </div>
+      </details>
 
-      <div class="card">
-        <div class="card-title"><span>🏦 台北富邦證券 — 複委託美股與台股費率規則</span></div>
+      <details class="card fold" data-sec="fees">
+        <summary><div class="fold-head">
+          <div class="fold-text">
+            <div class="fold-title">🏦 台北富邦證券 — 費率規則</div>
+            <div class="fold-sub">台股與複委託美股的手續費、稅率、基準匯率</div>
+          </div>
+          <span class="fold-chev" aria-hidden="true">▸</span>
+        </div></summary>
         <div class="form-row">
           <div class="form-group">
             <label>美股複委託手續費率（%）</label>
@@ -1464,7 +1719,7 @@
             <input type="number" step="1" id="set-us-div-tax" />
           </div>
         </div>
-        <div style="font-size:11px;color:var(--text-muted);margin:-4px 0 10px;">
+        <div style="font-size:var(--f11);color:var(--text-muted);margin:-4px 0 10px;">
           SEC 費率每年會調整，且可能另有 FINRA TAF 等規費；實際金額請以富邦對帳單為準。
         </div>
         <div class="form-row">
@@ -1482,15 +1737,21 @@
             <label>台股債券型 ETF 證交稅率（%）</label>
             <input type="number" step="0.01" id="set-tw-bond-tax" placeholder="停徵期間填 0" />
           </div>
-          <div class="form-group" style="display:flex;align-items:flex-end;font-size:11px;color:var(--text-muted);line-height:1.45;">
+          <div class="form-group" style="display:flex;align-items:flex-end;font-size:var(--f11);color:var(--text-muted);line-height:1.45;">
             債券 ETF 停徵證交稅的期限為 2026/12/31，是否延長請自行確認；若恢復課徵，ETF 稅率一般為 0.1%。
           </div>
         </div>
         <button class="btn btn-primary" onclick="saveFeeSettings()">💾 儲存費率與匯率設定</button>
-      </div>
+      </details>
 
-      <div class="card">
-        <div class="card-title"><span>☁️ 自動報價與匯率 API（Cloudflare Worker）</span></div>
+      <details class="card fold" id="settings-worker-card" data-sec="worker">
+        <summary><div class="fold-head">
+          <div class="fold-text">
+            <div class="fold-title">📡 自動報價與匯率 API（Cloudflare Worker）</div>
+            <div class="fold-sub"><span id="set-worker-state">尚未設定網址</span></div>
+          </div>
+          <span class="fold-chev" aria-hidden="true">▸</span>
+        </div></summary>
         <div class="form-group">
           <label>你的 Cloudflare Worker 網址（僅存於本機，不上傳 GitHub）</label>
           <input type="url" id="set-worker-url" placeholder="https://stock-proxy.你的帳號.workers.dev" />
@@ -1500,7 +1761,7 @@
           <button class="btn btn-primary" onclick="saveWorkerUrl()">💾 儲存 Worker 網址</button>
           <button class="btn" onclick="copyWorkerCode()">📋 複製最新版 worker.js 程式碼</button>
         </div>
-        <details style="font-size:12px;color:var(--text-2);">
+        <details style="font-size:var(--f12);color:var(--text-2);">
           <summary style="cursor:pointer;font-weight:600;color:var(--accent);">展開查看 3 分鐘免費部署步驟與 Worker 程式碼</summary>
           <ol style="padding-left:18px;margin:8px 0;">
             <li>登入 Cloudflare 免費帳號 → 左側選單進入 <strong>Workers &amp; Pages</strong> → 點擊 <strong>Create</strong> → <strong>Create Worker</strong>。</li>
@@ -1510,10 +1771,16 @@
           </ol>
           <div id="worker-code-preview" class="code-box"></div>
         </details>
-      </div>
+      </details>
 
-      <div class="card">
-        <div class="card-title"><span>📦 資料備份、還原與匯出</span></div>
+      <details class="card fold" data-sec="backup">
+        <summary><div class="fold-head">
+          <div class="fold-text">
+            <div class="fold-title">📦 資料備份、還原與匯出</div>
+            <div class="fold-sub">JSON 完整備份、CSV 明細報表</div>
+          </div>
+          <span class="fold-chev" aria-hidden="true">▸</span>
+        </div></summary>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn btn-dark" onclick="exportJsonBackup()">⬇️ 匯出 JSON 完整備份</button>
           <button class="btn" onclick="document.getElementById('import-json-file').click()">⬆️ 還原 JSON 備份</button>
@@ -1521,21 +1788,21 @@
           <button class="btn btn-danger" onclick="resetDemoData()">🗑️ 重置為範例資料</button>
         </div>
         <input type="file" id="import-json-file" accept=".json" style="display:none;" onchange="importJsonBackup(event)" />
-      </div>
+      </details>
 
       </div>
       </div>
 
-      <div style="text-align:center;font-size:11px;color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.4.0</span> • Local-First E2EE Sync PWA
+      <div style="text-align:center;font-size:var(--f11);color:var(--text-muted);padding:6px 0 14px;">
+        智慧記帳本 <span id="app-version-footer">v3.6.0</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
   </div>
 
-  <button type="button" id="tx-top-btn" class="tx-top-btn" hidden aria-label="回到頂端" title="回到頂端" onclick="scrollTxTop()">↑</button>
-
   <nav class="bottom-nav">
+    <button type="button" id="tx-top-btn" class="tx-top-btn" hidden aria-label="回到頂端" title="回到頂端" onclick="scrollTxTop()">↑</button>
+    <button type="button" id="fab-add" class="fab-add" onclick="openEntryModal()">＋ 記一筆</button>
     <div class="bottom-nav-inner">
       <button class="nav-item active" data-view="dashboard" onclick="switchView('dashboard')">
         <span class="nav-icon">📊</span><span>總覽</span>
@@ -1632,10 +1899,10 @@
           <label>備註（選填）</label>
           <input type="text" id="cash-note" placeholder="輸入消費明細或換匯說明..." />
         </div>
-        <div style="display:flex;gap:8px;">
+        <div class="form-actions" style="display:flex;gap:8px;">
           <button type="button" id="cash-delete-btn" class="btn btn-danger" style="display:none;flex:1;justify-content:center;padding:11px;" onclick="deleteEditingEntry()">🗑️ 刪除</button>
           <button type="button" id="cash-cancel-btn" class="btn" style="display:none;flex:1;justify-content:center;padding:11px;" onclick="closeEntryModal()">取消</button>
-          <button type="submit" id="cash-submit-btn" class="btn btn-primary" style="flex:2;width:100%;justify-content:center;padding:11px;font-size:14px;">儲存紀錄</button>
+          <button type="submit" id="cash-submit-btn" class="btn btn-primary" style="flex:2;width:100%;justify-content:center;padding:11px;font-size:var(--f14);">儲存紀錄</button>
         </div>
       </form>
 
@@ -1727,10 +1994,10 @@
           <label>備註（選填）</label>
           <input type="text" id="stk-note" placeholder="例如：富邦複委託定期定額 / 季配息" />
         </div>
-        <div style="display:flex;gap:8px;">
+        <div class="form-actions" style="display:flex;gap:8px;">
           <button type="button" id="stk-delete-btn" class="btn btn-danger" style="display:none;flex:1;justify-content:center;padding:11px;" onclick="deleteEditingEntry()">🗑️ 刪除</button>
           <button type="button" id="stk-cancel-btn" class="btn" style="display:none;flex:1;justify-content:center;padding:11px;" onclick="closeEntryModal()">取消</button>
-          <button type="submit" id="stk-submit-btn" class="btn btn-primary" style="flex:2;width:100%;justify-content:center;padding:11px;font-size:14px;">確認寫入投資帳本</button>
+          <button type="submit" id="stk-submit-btn" class="btn btn-primary" style="flex:2;width:100%;justify-content:center;padding:11px;font-size:var(--f14);">確認寫入投資帳本</button>
         </div>
       </form>
     </div>
@@ -1761,7 +2028,7 @@
           <div id="closed-sum-total" class="val">0</div>
         </div>
       </div>
-      <div id="closed-modal-sub" style="font-size:11px;color:var(--text-muted);margin-bottom:10px;"></div>
+      <div id="closed-modal-sub" style="font-size:var(--f11);color:var(--text-muted);margin-bottom:10px;"></div>
       <div id="closed-positions-list"></div>
     </div>
   </div>
@@ -1813,9 +2080,9 @@
 
         <div id="edit-acc-delta-note" class="calc-preview" style="color:var(--text-2);line-height:1.5;"></div>
 
-        <div style="display:flex;gap:8px;margin-top:8px;">
+        <div class="form-actions" style="display:flex;gap:8px;margin-top:8px;">
           <button type="button" class="btn" style="flex:1;justify-content:center;padding:11px;" onclick="closeEditAccountModal()">取消</button>
-          <button type="submit" class="btn btn-primary" style="flex:2;justify-content:center;padding:11px;font-size:14px;">💾 儲存變更</button>
+          <button type="submit" class="btn btn-primary" style="flex:2;justify-content:center;padding:11px;font-size:var(--f14);">💾 儲存變更</button>
         </div>
       </form>
     </div>
@@ -1905,13 +2172,13 @@
           <div class="calc-preview-row"><span>該日總資產淨值（折合台幣）</span><span id="snap-prev-networth">NT$ 0</span></div>
         </div>
 
-        <div style="font-size:11px;color:var(--text-muted);margin-bottom:10px;">
+        <div style="font-size:var(--f11);color:var(--text-muted);margin-bottom:10px;">
           💡 補登歷史快照僅供「資產趨勢」繪圖與績效追蹤，不會改動你的帳戶目前餘額或交易明細。
         </div>
 
-        <div style="display:flex;gap:8px;">
+        <div class="form-actions" style="display:flex;gap:8px;">
           <button type="button" class="btn" style="flex:1;justify-content:center;padding:11px;" onclick="closeSnapshotModal()">取消</button>
-          <button type="submit" id="snap-submit-btn" class="btn btn-primary" style="flex:2;justify-content:center;padding:11px;font-size:14px;">💾 儲存歷史快照</button>
+          <button type="submit" id="snap-submit-btn" class="btn btn-primary" style="flex:2;justify-content:center;padding:11px;font-size:var(--f14);">💾 儲存歷史快照</button>
         </div>
       </form>
     </div>
@@ -1924,7 +2191,7 @@
         <h2>📥 匯入跨裝置同步配對碼</h2>
         <button class="close-btn" onclick="closePairingModal()">✕</button>
       </div>
-      <p style="font-size:12px;color:var(--text-muted);margin-top:0;">
+      <p style="font-size:var(--f12);color:var(--text-muted);margin-top:0;">
         請先在另一台已設定好的裝置（例如 iPhone）點擊「📋 複製配對碼」，再利用 Apple 通用剪貼簿貼入下方欄位，即可一次套用 GitHub 私人庫、Token、加密密碼與報價 Worker 網址。
       </p>
       <div class="form-group">
@@ -1932,13 +2199,13 @@
       </div>
       <div style="display:flex;gap:8px;">
         <button type="button" class="btn" style="flex:1;justify-content:center;padding:10px;" onclick="readPairingFromClipboard()">📋 自動貼上</button>
-        <button type="button" class="btn btn-primary" style="flex:2;justify-content:center;padding:10px;font-size:14px;" onclick="applyPairingCode()">套用並立即同步</button>
+        <button type="button" class="btn btn-primary" style="flex:2;justify-content:center;padding:10px;font-size:var(--f14);" onclick="applyPairingCode()">套用並立即同步</button>
       </div>
     </div>
   </div>
 
   <script>
-    const APP_VERSION = "v3.4.0";
+    const APP_VERSION = "v3.6.0";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -2942,6 +3209,110 @@ export default {
       }
     }
 
+    // ================= 字級（v3.5.0） =================
+    const FONT_SCALE_KEY = "smartLedger.fontScale";
+    const FONT_SCALE_LABELS = { std: "標準", lg: "大", xl: "特大" };
+
+    function getFontScale() {
+      let fs = "lg";
+      try { fs = localStorage.getItem(FONT_SCALE_KEY) || "lg"; } catch (e) {}
+      return FONT_SCALE_LABELS[fs] ? fs : "lg";
+    }
+
+    function syncFontScaleUI(fs) {
+      Object.keys(FONT_SCALE_LABELS).forEach(k => {
+        const btn = document.getElementById(`font-scale-${k}`);
+        if (btn) btn.classList.toggle("active", k === fs);
+      });
+    }
+
+    function setFontScale(fs) {
+      if (!FONT_SCALE_LABELS[fs]) return;
+      try { localStorage.setItem(FONT_SCALE_KEY, fs); } catch (e) {}
+      document.documentElement.setAttribute("data-fs", fs);
+      document.documentElement.classList.toggle("fs-big", fs !== "std");
+      syncFontScaleUI(fs);
+      dirtyViews.trends = true; // 趨勢圖座標字以實際像素繪製，需重畫
+      if (currentActiveView === "trends") renderViewIfDirty("trends");
+      showToast(`文字大小：${FONT_SCALE_LABELS[fs]}`);
+    }
+
+    // ================= 版面偏好（v3.6.0，只存在本機） =================
+    function lsGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+    function lsSet(key, val) { try { localStorage.setItem(key, val); } catch (e) {} }
+
+    function getDashMode() { return document.documentElement.getAttribute("data-dash") === "full" ? "full" : "simple"; }
+
+    function toggleHeroDetail(force) {
+      const card = document.querySelector("#view-dashboard .hero-card");
+      const btn = document.getElementById("hero-more-btn");
+      if (!card || !btn) return;
+      const open = card.classList.toggle("open", typeof force === "boolean" ? force : undefined);
+      btn.setAttribute("aria-expanded", String(open));
+      btn.textContent = open ? "收起明細 ▴" : "台幣／美金明細 ▾";
+    }
+
+    function applyDashMode() {
+      const mode = getDashMode();
+      const acc = document.getElementById("dash-accounts-card");
+      if (acc) acc.open = mode === "full";
+      toggleHeroDetail(false);
+      ["simple", "full"].forEach(m => {
+        const btn = document.getElementById(`dash-mode-${m}`);
+        if (btn) btn.classList.toggle("active", m === mode);
+      });
+    }
+
+    function setDashMode(mode) {
+      if (mode !== "simple" && mode !== "full") return;
+      lsSet("smartLedger.dashMode", mode);
+      document.documentElement.setAttribute("data-dash", mode);
+      applyDashMode();
+      showToast(mode === "simple" ? "總覽畫面：簡潔" : "總覽畫面：完整");
+    }
+
+    function setPinchZoom(on) {
+      lsSet("smartLedger.pinchZoom", on ? "1" : "0");
+      const vp = document.querySelector('meta[name="viewport"]');
+      if (vp) vp.setAttribute("content", `width=device-width, initial-scale=1.0, ${on ? "" : "maximum-scale=1.0, user-scalable=no, "}viewport-fit=cover`);
+      showToast(on ? "已允許雙指放大" : "已關閉雙指放大");
+    }
+
+    // 設定頁各區塊：記住這台裝置上次展開了哪些（預設只展開外觀）
+    const OPEN_SECTIONS_KEY = "smartLedger.openSections";
+    function initSettingsSections() {
+      let open = ["look"];
+      try {
+        const saved = JSON.parse(lsGet(OPEN_SECTIONS_KEY));
+        if (Array.isArray(saved)) open = saved;
+      } catch (e) {}
+      const secs = Array.from(document.querySelectorAll("#view-settings details[data-sec]"));
+      secs.forEach(d => {
+        d.open = open.includes(d.dataset.sec);
+        d.addEventListener("toggle", () => {
+          lsSet(OPEN_SECTIONS_KEY, JSON.stringify(secs.filter(x => x.open).map(x => x.dataset.sec)));
+        });
+      });
+    }
+
+    function openSettingsSection(cardId) {
+      switchView("settings");
+      const card = document.getElementById(cardId);
+      if (!card) return;
+      card.open = true;
+      setTimeout(() => card.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    }
+
+    function updateWorkerStateText() {
+      const el = document.getElementById("set-worker-state");
+      if (el) el.textContent = state.settings.workerUrl ? "已設定網址" : "尚未設定網址";
+    }
+
+    // 雙幣別金額（A / B）只在斜線處換行，數字不會被拆開
+    function fmtAmtHtml(text) {
+      return String(text).split(" / ").map(t => `<span class="amt-part">${t}</span>`).join(" / ");
+    }
+
     function setThemeMode(mode) {
       if (!THEME_LABELS[mode]) return;
       try { localStorage.setItem(THEME_STORAGE_KEY, mode); } catch (e) {}
@@ -3526,7 +3897,7 @@ export default {
       dirtyViews.dashboard = false;
       const fx = Number(state.settings.usdTwdRate) || 32.45;
       updateHeaderFxPill();
-      document.getElementById("hero-fx-note").textContent = `採用匯率 1 USD = ${fx.toFixed(2)} TWD`;
+      document.getElementById("hero-fx-note").textContent = `採用匯率 1 USD = ${fx.toFixed(2)} TWD ✎`;
 
       const balMap = computeAccountBalances();
       let twCashTotal = 0;
@@ -3536,6 +3907,8 @@ export default {
       const usAccContainer = document.getElementById("dash-accounts-usd");
       twAccContainer.innerHTML = "";
       usAccContainer.innerHTML = "";
+
+      document.getElementById("dash-acc-count").textContent = `共 ${state.accounts.length} 個帳戶`;
 
       let twAccHtml = "";
       let usAccHtml = "";
@@ -3560,8 +3933,8 @@ export default {
           twAccHtml += cardHtml;
         }
       });
-      twAccContainer.innerHTML = twAccHtml || `<div style="font-size:12px;color:var(--text-muted);grid-column:1/-1;">尚無台幣帳戶</div>`;
-      usAccContainer.innerHTML = usAccHtml || `<div style="font-size:12px;color:var(--text-muted);grid-column:1/-1;">尚無美金帳戶</div>`;
+      twAccContainer.innerHTML = twAccHtml || `<div style="font-size:var(--f12);color:var(--text-muted);grid-column:1/-1;">尚無台幣帳戶</div>`;
+      usAccContainer.innerHTML = usAccHtml || `<div style="font-size:var(--f12);color:var(--text-muted);grid-column:1/-1;">尚無美金帳戶</div>`;
 
       const twHoldings = computeHoldings("TW");
       const usHoldings = computeHoldings("US");
@@ -3612,7 +3985,7 @@ export default {
       const wrap = document.getElementById("expense-chart-wrap");
       const entries = Object.entries(catSums).sort((a, b) => b[1] - a[1]);
       if (entries.length === 0 || totalExp <= 0) {
-        wrap.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:8px 0;">本月尚無日常消費支出紀錄</div>`;
+        wrap.innerHTML = `<div style="font-size:var(--f12);color:var(--text-muted);text-align:center;padding:8px 0;">本月尚無日常消費支出紀錄</div>`;
         return;
       }
       const colors = CHART_CATEGORY_COLORS;
@@ -3622,7 +3995,7 @@ export default {
         const pct = Math.max(2, (amt / totalExp) * 100);
         const col = colors[idx % colors.length];
         barSegments += `<div style="width:${pct}%;background:${col};height:100%;"></div>`;
-        legendHtml += `<span style="font-size:11px;color:var(--text-2);display:inline-flex;align-items:center;gap:4px;">
+        legendHtml += `<span style="font-size:var(--f11);color:var(--text-2);display:inline-flex;align-items:center;gap:4px;">
           <i style="width:8px;height:8px;border-radius:2px;background:${col};display:inline-block;"></i>${escHtml(cat)} ${Math.round((amt/totalExp)*100)}%
         </span>`;
       });
@@ -3772,7 +4145,7 @@ export default {
       const list = getUnifiedTimeline().slice(0, 6);
       const el = document.getElementById("dash-recent-list");
       if (!list.length) {
-        el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:12px;">尚無任何紀錄，點擊右上角「＋ 記一筆」開始吧！</div>`;
+        el.innerHTML = `<div style="font-size:var(--f12);color:var(--text-muted);text-align:center;padding:12px;">尚無任何紀錄，點擊右上角「＋ 記一筆」開始吧！</div>`;
         return;
       }
       el.innerHTML = list.map(item => `
@@ -3782,7 +4155,7 @@ export default {
             <div class="tx-meta">${escHtml(item.sub)}</div>
           </div>
           <div class="tx-right">
-            <div class="tx-amt" style="color:${item.amtColor}">${item.amtText}</div>
+            <div class="tx-amt" style="color:${item.amtColor}">${fmtAmtHtml(item.amtText)}</div>
             <div class="tx-actions">
               <button type="button" class="btn-edit-mini" onclick="openEditEntryModal(${jsArg(item.store)}, ${jsArg(item.rawId)}, false)">✎ 編輯</button>
             </div>
@@ -3901,7 +4274,7 @@ export default {
 
       const listEl = document.getElementById("portfolio-holdings-list");
       if (!holdings.length) {
-        listEl.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);font-size:13px;">目前尚無持有中的${mkt === "US" ? "美股複委託" : "台股"}庫存，點擊右上角「＋ 記一筆」新增交易！</div>`;
+        listEl.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);font-size:var(--f13);">目前尚無持有中的${mkt === "US" ? "美股複委託" : "台股"}庫存，點擊右上角「＋ 記一筆」新增交易！</div>`;
         return;
       }
 
@@ -3919,14 +4292,14 @@ export default {
           <div class="holding-card">
             <div class="holding-top">
               <div onclick="openHoldingDetail(${jsArg(mkt)}, ${jsArg(h.symbol)})" style="cursor:pointer;">
-                <div class="holding-sym">${escHtml(h.symbol)} <span style="font-size:12px;font-weight:500;color:var(--text-muted);">${escHtml(h.name)}</span></div>
+                <div class="holding-sym">${escHtml(h.symbol)} <span style="font-size:var(--f12);font-weight:500;color:var(--text-muted);">${escHtml(h.name)}</span></div>
                 <div class="holding-name">持有 ${sharesDisplay} 股 • 累計領息 ${fmtMoney(h.totalDividends, cur)}</div>
               </div>
               <div class="holding-pnl">
-                <div class="${getPnlClass(h.unrealizedPnl, mkt)}" style="font-size:15px;">
+                <div class="${getPnlClass(h.unrealizedPnl, mkt)}" style="font-size:var(--f15);">
                   ${fmtMoney(h.unrealizedPnl, cur, true)} (${isUp ? '+' : ''}${h.unrealizedPct.toFixed(2)}%)
                 </div>
-                <div style="font-size:11px;color:var(--text-muted);">含息總報酬 ${fmtMoney(h.totalReturn, cur, true)}</div>
+                <div style="font-size:var(--f11);color:var(--text-muted);">含息總報酬 ${fmtMoney(h.totalReturn, cur, true)}</div>
               </div>
             </div>
             <div class="holding-metrics">
@@ -3945,7 +4318,7 @@ export default {
               </div>
               <div style="text-align:right;">
                 <div class="metric-lbl">交易紀錄</div>
-                <div class="metric-val"><button class="btn" style="padding:2px 7px;font-size:11px;" onclick="openHoldingDetail(${jsArg(mkt)}, ${jsArg(h.symbol)})">明細 (${h.trades.length})</button></div>
+                <div class="metric-val"><button class="btn" style="padding:2px 7px;font-size:var(--f11);" onclick="openHoldingDetail(${jsArg(mkt)}, ${jsArg(h.symbol)})">明細 (${h.trades.length})</button></div>
               </div>
             </div>
           </div>
@@ -4040,7 +4413,7 @@ export default {
       const listEl = document.getElementById("closed-positions-list");
       if (!listEl) return;
       if (!list.length) {
-        listEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);font-size:13px;padding:24px 10px;background:var(--surface-2);border:1px dashed var(--border);border-radius:12px;">目前尚無已清倉結算的${mkt === "US" ? "複委託美股" : "台股"}紀錄</div>`;
+        listEl.innerHTML = `<div style="text-align:center;color:var(--text-muted);font-size:var(--f13);padding:24px 10px;background:var(--surface-2);border:1px dashed var(--border);border-radius:12px;">目前尚無已清倉結算的${mkt === "US" ? "複委託美股" : "台股"}紀錄</div>`;
         return;
       }
 
@@ -4058,16 +4431,16 @@ export default {
               <div onclick="openHoldingDetail(${jsArg(mkt)}, ${jsArg(h.symbol)}, true)" style="cursor:pointer;">
                 <div class="holding-sym">
                   ${escHtml(h.symbol)}
-                  <span style="font-size:12px;font-weight:500;color:var(--text-muted);">${escHtml(h.name)}</span>
+                  <span style="font-size:var(--f12);font-weight:500;color:var(--text-muted);">${escHtml(h.name)}</span>
                   <span class="badge badge-gray" style="vertical-align:middle;margin-left:4px;">已清倉</span>
                 </div>
                 <div class="holding-name">${periodStr ? escHtml(periodStr) + " • " : ""}共 ${h.trades.length} 筆歷史交易</div>
               </div>
               <div class="holding-pnl">
-                <div class="${getPnlClass(h.totalReturn, mkt)}" style="font-size:15px;">
+                <div class="${getPnlClass(h.totalReturn, mkt)}" style="font-size:var(--f15);">
                   ${fmtMoney(h.totalReturn, cur, true)}${pctStr}
                 </div>
-                <div style="font-size:11px;color:var(--text-muted);">已實現 ${fmtMoney(h.realizedPnl, cur, true)}</div>
+                <div style="font-size:var(--f11);color:var(--text-muted);">已實現 ${fmtMoney(h.realizedPnl, cur, true)}</div>
               </div>
             </div>
             <div class="holding-metrics">
@@ -4085,7 +4458,7 @@ export default {
               </div>
               <div style="text-align:right;">
                 <div class="metric-lbl">歷史明細</div>
-                <div class="metric-val"><button type="button" class="btn" style="padding:2px 7px;font-size:11px;" onclick="openHoldingDetail(${jsArg(mkt)}, ${jsArg(h.symbol)}, true)">明細 (${h.trades.length})</button></div>
+                <div class="metric-val"><button type="button" class="btn" style="padding:2px 7px;font-size:var(--f11);" onclick="openHoldingDetail(${jsArg(mkt)}, ${jsArg(h.symbol)}, true)">明細 (${h.trades.length})</button></div>
               </div>
             </div>
           </div>
@@ -4105,13 +4478,13 @@ export default {
       document.getElementById("detail-modal-title").textContent = `${symbol} ${h.name}${statusTag} — 歷史紀錄`;
 
       const backHeader = fromClosed
-        ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;font-size:12px;">
+        ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;font-size:var(--f12);">
             <div>
               <span style="color:var(--text-muted);">含息總結算：</span>
               <strong class="${getPnlClass(h.totalReturn, market)}">${fmtMoney(h.totalReturn, cur, true)}</strong>
               <span style="color:var(--text-muted);margin-left:6px;">（領息 ${fmtMoney(h.totalDividends, cur)}）</span>
             </div>
-            <button type="button" class="btn" style="padding:4px 9px;font-size:11px;" onclick="document.getElementById('detail-modal').classList.remove('open');openClosedPositionsModal(${jsArg(market)})">← 返回已清倉</button>
+            <button type="button" class="btn" style="padding:4px 9px;font-size:var(--f11);" onclick="document.getElementById('detail-modal').classList.remove('open');openClosedPositionsModal(${jsArg(market)})">← 返回已清倉</button>
           </div>`
         : "";
 
@@ -4421,9 +4794,9 @@ export default {
           return `<tr><td>${escHtml(DIAG_SOURCE_LABELS[tag] || tag)}</td><td>${status}</td></tr>`;
         }).join("");
         html += `<table>${rows}</table>`;
-        html += `<div style="font-size:11px;color:var(--text-muted);">子請求 ${Number(rep.diag.subrequests) || 0} / ${Number(rep.diag.limit) || 0}${rep.fxSource ? `｜匯率來源：${escHtml(rep.fxSource)}` : ""}</div>`;
+        html += `<div style="font-size:var(--f11);color:var(--text-muted);">子請求 ${Number(rep.diag.subrequests) || 0} / ${Number(rep.diag.limit) || 0}${rep.fxSource ? `｜匯率來源：${escHtml(rep.fxSource)}` : ""}</div>`;
       } else {
-        html += `<div style="font-size:11px;color:var(--text-muted);">此 Worker 版本沒有提供各來源的診斷資訊；更新為 v${escHtml(rep.latest || EMBEDDED_WORKER_VERSION)} 後即可看到。</div>`;
+        html += `<div style="font-size:var(--f11);color:var(--text-muted);">此 Worker 版本沒有提供各來源的診斷資訊；更新為 v${escHtml(rep.latest || EMBEDDED_WORKER_VERSION)} 後即可看到。</div>`;
       }
       el.innerHTML = html;
     }
@@ -4627,7 +5000,7 @@ export default {
             <div class="tx-meta">${escHtml(sub)}</div>
           </div>
           <div class="tx-right">
-            <div class="tx-amt" style="color:${item.amtColor}">${item.amtText}</div>
+            <div class="tx-amt" style="color:${item.amtColor}">${fmtAmtHtml(item.amtText)}</div>
           </div>
           <span class="tx-row-chev" aria-hidden="true">›</span>
         </div>`;
@@ -4651,6 +5024,7 @@ export default {
       const items = all.filter(i => kindOk(i) && inRange(i) && kwOk(i));
       const listEl = document.getElementById("tx-full-list");
       const sumEl = document.getElementById("tx-summary");
+      syncTxFilterButton(items.length);
 
       if (!items.length) {
         txLastGroupKeys = [];
@@ -4687,9 +5061,9 @@ export default {
       sumHtml += `</div>`;
       if (hasTotals) {
         sumHtml += `<div class="tx-sum-vals">
-          <span>${labels.inc} <b style="color:var(--green);">${fmtTxCurList(totals, b => b.inc)}</b></span>
-          <span>${labels.exp} <b style="color:var(--red);">${fmtTxCurList(totals, b => b.exp)}</b></span>
-          <span>結餘 <b style="color:var(--text);">${fmtTxCurList(totals, b => b.inc - b.exp, true)}</b></span>
+          <span>${labels.inc} <b style="color:var(--green);">${fmtAmtHtml(fmtTxCurList(totals, b => b.inc))}</b></span>
+          <span>${labels.exp} <b style="color:var(--red);">${fmtAmtHtml(fmtTxCurList(totals, b => b.exp))}</b></span>
+          <span>結餘 <b style="color:var(--text);">${fmtAmtHtml(fmtTxCurList(totals, b => b.inc - b.exp, true))}</b></span>
         </div>`;
         if (labels.note) sumHtml += `<div class="tx-sum-note">${labels.note}</div>`;
       } else {
@@ -4742,6 +5116,28 @@ export default {
       updateTxToolbarOffset();
     }
 
+    // 篩選面板（v3.6.0）：平常只顯示一顆「期間・類型」按鈕
+    function toggleTxFilterPanel(force) {
+      const panel = document.getElementById("tx-filter-panel");
+      const btn = document.getElementById("tx-filter-btn");
+      if (!panel || !btn) return;
+      const open = typeof force === "boolean" ? force : panel.hidden;
+      if (open === !panel.hidden) return;
+      panel.hidden = !open;
+      btn.setAttribute("aria-expanded", String(open));
+      document.getElementById("tx-filter-chev").textContent = open ? "▴" : "▾";
+      document.body.classList.toggle("tx-filter-open", open);
+    }
+
+    function syncTxFilterButton(count) {
+      const kind = document.querySelector(`[data-filter="${currentTxFilter}"]`);
+      const period = document.querySelector(`[data-period="${currentTxPeriod}"]`);
+      const label = document.getElementById("tx-filter-label");
+      if (label) label.textContent = `${period ? period.textContent.trim() : ""}・${kind ? kind.textContent.trim() : ""}`;
+      const done = document.getElementById("tx-filter-done");
+      if (done) done.textContent = `完成（共 ${FMT_INT.format(count)} 筆）`;
+    }
+
     function syncTxToolbarUI() {
       document.querySelectorAll("[data-period]").forEach(p => p.classList.toggle("active", p.dataset.period === currentTxPeriod));
       const box = document.getElementById("tx-custom-range");
@@ -4757,8 +5153,9 @@ export default {
       const toolbar = document.getElementById("tx-toolbar");
       const card = toolbar && toolbar.closest(".tx-card");
       if (!toolbar || !card) return;
-      const h = toolbar.offsetHeight;
-      if (h > 0) card.style.setProperty("--tx-toolbar-h", `${h}px`);
+      const isSticky = getComputedStyle(toolbar).position === "sticky";
+      const h = isSticky ? toolbar.offsetHeight : 0;
+      if (h > 0 || !isSticky) card.style.setProperty("--tx-toolbar-h", `${h}px`);
     }
 
     // 篩選條件改變時，若已捲到清單中段，就回到清單開頭
@@ -4781,15 +5178,14 @@ export default {
       const scroller = document.getElementById("app-scroll");
       if (!btn || !scroller) return;
       const show = currentActiveView === "transactions" && scroller.scrollTop > 700;
-      if (show) {
-        const nav = document.querySelector("nav.bottom-nav");
-        btn.style.bottom = `${(nav ? nav.offsetHeight : 64) + 14}px`;
-      }
       if (btn.hidden === show) btn.hidden = !show;
     }
 
     (function initTxEnhancements() {
       const init = () => {
+        initSettingsSections();
+        applyDashMode();
+        document.getElementById("pinch-zoom-toggle").checked = lsGet("smartLedger.pinchZoom") !== "0";
         const scroller = document.getElementById("app-scroll");
         let ticking = false;
         if (scroller) {
@@ -4799,7 +5195,24 @@ export default {
             requestAnimationFrame(() => { ticking = false; updateTxTopBtn(); });
           }, { passive: true });
         }
-        window.addEventListener("resize", () => { updateTxToolbarOffset(); updateTxTopBtn(); });
+        // 篩選面板開啟時，點清單其他地方只收起面板，不會誤開紀錄
+        document.addEventListener("click", (e) => {
+          const panel = document.getElementById("tx-filter-panel");
+          if (!panel || panel.hidden || e.target.closest("#tx-toolbar")) return;
+          toggleTxFilterPanel(false);
+          if (e.target.closest("#view-transactions")) { e.preventDefault(); e.stopPropagation(); }
+        }, true);
+        // 以版面寬度判斷，雙指放大時不會誤觸發重繪
+        const layoutW = () => document.documentElement.clientWidth;
+        let lastW = layoutW(), chartTimer = null;
+        window.addEventListener("resize", () => {
+          updateTxToolbarOffset(); updateTxTopBtn();
+          if (layoutW() === lastW) return;
+          lastW = layoutW();
+          dirtyViews.trends = true;
+          clearTimeout(chartTimer);
+          chartTimer = setTimeout(() => { if (currentActiveView === "trends") renderViewIfDirty("trends"); }, 150);
+        });
       };
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
       else init();
@@ -5457,6 +5870,9 @@ export default {
       const footVer = document.getElementById("app-version-footer");
       if (topVer) topVer.textContent = APP_VERSION;
       if (footVer) footVer.textContent = APP_VERSION;
+      const verBadge = document.getElementById("app-version-badge");
+      if (verBadge) verBadge.textContent = APP_VERSION;
+      updateWorkerStateText();
 
       try {
         renderSyncSettingsUI();
@@ -5501,7 +5917,7 @@ export default {
         setInput("set-tw-bond-tax", Number((numSetting(state.settings.twBondEtfTaxRate, 0) * 100).toFixed(3)));
         setInput("set-worker-url", state.settings.workerUrl || "");
         try { renderWorkerDiag(); } catch (e) {}
-        try { applyTheme(); } catch (e) {}
+        try { applyTheme(); syncFontScaleUI(getFontScale()); } catch (e) {}
       } catch (e) {}
 
       if (!workerCodeRendered) {
@@ -5541,7 +5957,7 @@ export default {
       if (countEl) countEl.textContent = `共 ${state.accounts.length} 個帳戶`;
 
       if (!state.accounts.length) {
-        container.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:10px;">尚無任何帳戶，請於下方新增。</div>`;
+        container.innerHTML = `<div style="font-size:var(--f12);color:var(--text-muted);text-align:center;padding:10px;">尚無任何帳戶，請於下方新增。</div>`;
         return;
       }
 
@@ -5565,8 +5981,8 @@ export default {
               </div>
             </div>
             <div class="acc-manage-actions">
-              <button type="button" class="btn" style="padding:5px 9px;font-size:11px;" onclick="openEditAccountModal(${jsArg(acc.id)})">✎ 編輯</button>
-              <button type="button" class="btn btn-danger" style="padding:5px 8px;font-size:11px;" onclick="deleteAccount(${jsArg(acc.id)})">刪除</button>
+              <button type="button" class="btn" style="padding:5px 9px;font-size:var(--f11);" onclick="openEditAccountModal(${jsArg(acc.id)})">✎ 編輯</button>
+              <button type="button" class="btn btn-danger" style="padding:5px 8px;font-size:var(--f11);" onclick="deleteAccount(${jsArg(acc.id)})">刪除</button>
             </div>
           </div>
         `;
@@ -5613,7 +6029,7 @@ export default {
 
       document.getElementById("edit-acc-delta-note").innerHTML = `
         <div>本帳戶已記錄之交易淨變動：<strong>${fmtMoney(txDelta, cur, true)}</strong></div>
-        <div style="font-size:11px;margin-top:3px;">💡 直接修改「目前實際餘額」會自動幫你換算並校準「期初初始餘額」，不會影響原本的收支明細與台美股持股成本。</div>
+        <div style="font-size:var(--f11);margin-top:3px;">💡 直接修改「目前實際餘額」會自動幫你換算並校準「期初初始餘額」，不會影響原本的收支明細與台美股持股成本。</div>
       `;
 
       document.getElementById("edit-account-modal").classList.add("open");
@@ -5699,11 +6115,7 @@ export default {
     }
 
     function openAccountManager() {
-      switchView("settings");
-      setTimeout(() => {
-        const card = document.getElementById("settings-accounts-card");
-        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 60);
+      openSettingsSection("settings-accounts-card");
     }
 
     function applyFubonPreset(pct, minFee) {
@@ -5786,6 +6198,7 @@ export default {
         return;
       }
       await saveSetting("workerUrl", url);
+      updateWorkerStateText();
       markDirtyAndScheduleSync();
       showToast(url ? "已儲存 Worker 報價網址" : "已清除 Worker 報價網址");
     }
@@ -6309,7 +6722,7 @@ export default {
         changeEl.textContent = "--";
         changeEl.className = "val";
         hiloEl.textContent = "--";
-        chartContainer.innerHTML = `<div style="text-align:center;padding:34px 12px;font-size:12px;color:var(--text-muted);">尚無資產快照紀錄，請點擊下方「📸 更新今日快照」或「＋ 補登歷史快照」。</div>`;
+        chartContainer.innerHTML = `<div style="text-align:center;padding:34px 12px;font-size:var(--f12);color:var(--text-muted);">尚無資產快照紀錄，請點擊下方「📸 更新今日快照」或「＋ 補登歷史快照」。</div>`;
         legendEl.innerHTML = "";
         inspectorEl.style.display = "none";
       } else {
@@ -6416,10 +6829,11 @@ export default {
       const container = document.getElementById("trend-chart-container");
       const legendEl = document.getElementById("trend-chart-legend");
 
-      const W = 640, H = 225;
-      const padL = 62, padR = 20, padT = 18, padB = 34;
-      const plotW = W - padL - padR;
-      const plotH = H - padT - padB;
+      // 以容器實際寬度繪製（1 單位約 1px），手機上座標字才不會跟著圖一起縮小
+      const boxW = (container.clientWidth || Math.min(window.innerWidth, 720) - 64) - 10;
+      const W = Math.round(Math.min(960, Math.max(260, boxW)));
+      const H = W < 480 ? 230 : 260;
+      const FS = { std: 11, lg: 14, xl: 16 }[getFontScale()];
 
       const allVals = [];
       series.forEach(p => {
@@ -6439,6 +6853,16 @@ export default {
         minV -= span * 0.1;
         maxV += span * 0.12;
       }
+
+      // 左側留白依座標文字長度決定
+      const ticks = 4;
+      const tickVals = Array.from({ length: ticks + 1 }, (_, i) => maxV - (i / ticks) * (maxV - minV));
+      const textW = (t) => [...String(t)].reduce((w, ch) => w + (ch.charCodeAt(0) > 255 ? 1 : 0.6), 0) * FS;
+      const xLabelW = 5 * 0.6 * FS;
+      const padL = Math.max(34, Math.ceil(Math.max(...tickVals.map(v => textW(fmtAxisNum(v, cur)))) + 14));
+      const padR = Math.ceil(xLabelW / 2 + 4), padT = 18, padB = FS + 20;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
 
       const xFor = (idx) => series.length === 1 ? (padL + plotW / 2) : (padL + (idx / (series.length - 1)) * plotW);
       const yFor = (val) => padT + ((maxV - val) / (maxV - minV)) * plotH;
@@ -6462,12 +6886,11 @@ export default {
 
       // 橫向格線（4條）
       let gridSvg = "";
-      const ticks = 4;
       for (let i = 0; i <= ticks; i++) {
-        const val = maxV - (i / ticks) * (maxV - minV);
+        const val = tickVals[i];
         const y = yFor(val);
         gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${TC.grid}" stroke-width="1" />`;
-        gridSvg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="${TC.muted}">${escHtml(fmtAxisNum(val, cur))}</text>`;
+        gridSvg += `<text x="${padL - 8}" y="${(y + FS * 0.36).toFixed(1)}" text-anchor="end" font-size="${FS}" fill="${TC.muted}">${escHtml(fmtAxisNum(val, cur))}</text>`;
       }
 
       // 若為損益圖且 0 落在區間內，繪製 0 基準虛線
@@ -6505,10 +6928,16 @@ export default {
       } else {
         for (let i = 0; i < series.length; i++) labelIndices.add(i);
       }
+      // 首尾必留，中間的日期間距不足就略過，避免文字重疊
+      const lastIdx = series.length - 1;
+      let prevLabelX = -Infinity;
       [...labelIndices].sort((a, b) => a - b).forEach(idx => {
         const x = xFor(idx);
+        const minGap = xLabelW + 8;
+        if (idx !== 0 && idx !== lastIdx && (x - prevLabelX < minGap || xFor(lastIdx) - x < minGap)) return;
+        prevLabelX = x;
         const dt = series[idx].snap.date.slice(5); // MM-DD
-        xLabelsSvg += `<text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="11" fill="${TC.muted}">${escHtml(dt)}</text>`;
+        xLabelsSvg += `<text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" font-size="${FS}" fill="${TC.muted}">${escHtml(dt)}</text>`;
       });
 
       // 可點擊資料點（含大面積隱形觸控圈方便 iPhone 手指點擊）
@@ -6533,7 +6962,7 @@ export default {
       });
 
       const singleHint = series.length === 1
-        ? `<text x="${W / 2}" y="${padT + plotH - 12}" text-anchor="middle" font-size="11.5" fill="${TC.muted}">目前僅有 1 筆快照，點擊下方「＋ 補登歷史快照」即可繪出趨勢曲線</text>`
+        ? `<text x="${W / 2}" y="${padT + plotH - 12 - FS * 1.3}" text-anchor="middle" font-size="${FS}" fill="${TC.muted}">目前僅有 1 筆快照，點擊下方<tspan x="${W / 2}" dy="1.3em">「＋ 補登歷史快照」即可繪出曲線</tspan></text>`
         : "";
 
       container.innerHTML = `
@@ -6587,9 +7016,9 @@ export default {
             <div>🇹🇼 台幣現金：<strong>${fmtMoney(snap.twCash, "TWD")}</strong></div>
             <div>🇹🇼 台股市值：<strong>${fmtMoney(snap.twStockValue, "TWD")}</strong></div>
             <div>🇺🇸 美金總計：<strong>${fmtMoney(usTotalUsd, "USD")}</strong></div>
-            <div>💱 當日匯率：<strong>${Number(snap.usdTwdRate || 0).toFixed(2)}</strong>（約 ${fmtMoney(usTotalTwd, "TWD")}）</div>
+            <div>💱 當日匯率：<strong>${Number(snap.usdTwdRate || 0).toFixed(2)}</strong>（約 <span class="amt-part">${fmtMoney(usTotalTwd, "TWD")}</span>）</div>
           </div>
-          ${snap.note ? `<div style="font-size:11px;color:var(--text-muted);margin-top:5px;">備註：${escHtml(snap.note)}</div>` : ""}
+          ${snap.note ? `<div style="font-size:var(--f11);color:var(--text-muted);margin-top:5px;">備註：${escHtml(snap.note)}</div>` : ""}
         `;
       } else if (currentTrendMetric === "TW_STOCK") {
         const un = Number(snap.twUnrealizedPnl) || 0;
@@ -6642,7 +7071,7 @@ export default {
       const wrap = document.getElementById("trend-allocation-wrap");
 
       if (posSum <= 0) {
-        wrap.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:8px 0;">尚無正值資產可計算配置比例</div>`;
+        wrap.innerHTML = `<div style="font-size:var(--f12);color:var(--text-muted);text-align:center;padding:8px 0;">尚無正值資產可計算配置比例</div>`;
         return;
       }
 
@@ -6738,7 +7167,7 @@ export default {
       else if (currentTrendMetric === "US_STOCK") rows = rows.filter(r => r.market === "US");
 
       if (!rows.length) {
-        wrap.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:10px 0;">尚無賣出已實現損益或現金股利紀錄（記錄賣出或配息後將自動按月統計）</div>`;
+        wrap.innerHTML = `<div style="font-size:var(--f12);color:var(--text-muted);text-align:center;padding:10px 0;">尚無賣出已實現損益或現金股利紀錄（記錄賣出或配息後將自動按月統計）</div>`;
         return;
       }
 
@@ -6781,7 +7210,7 @@ export default {
       const list = state.assetSnapshots.slice().reverse();
       const total = list.length;
       if (!total) {
-        el.innerHTML = `<div style="font-size:12px;color:var(--text-muted);text-align:center;padding:10px 0;">尚無歷史快照</div>`;
+        el.innerHTML = `<div style="font-size:var(--f12);color:var(--text-muted);text-align:center;padding:10px 0;">尚無歷史快照</div>`;
         return;
       }
       const visibleCount = Math.min(total, snapVisibleLimit);
@@ -6800,7 +7229,7 @@ export default {
               <div class="snap-title">
                 <span>${escHtml(s.date)}</span>
                 ${badge}
-                <span style="margin-left:auto;font-size:13.5px;">${fmtMoney(s.netWorthTwd, "TWD")}</span>
+                <span style="margin-left:auto;font-size:var(--f13-5);">${fmtMoney(s.netWorthTwd, "TWD")}</span>
               </div>
               <div class="snap-sub">
                 台股 <span class="${getPnlClass(twUn, 'TW')}">${fmtMoney(twUn, "TWD", true)}</span>
@@ -7903,6 +8332,8 @@ export default {
       const info = syncMeta.repoSizeInfo;
       const show = Boolean(info && info.repoKey === getRepoKey() && isSyncConfigured() && Number(info.level) >= 2);
       dot.hidden = !show;
+      const secAlert = document.getElementById("sync-card-alert");
+      if (secAlert) secAlert.hidden = !show; // 區塊收合時也看得到提醒
       const btn = dot.closest(".nav-item");
       if (btn) btn.title = show ? "GitHub 儲存庫容量需要處理" : "";
     }
@@ -7934,7 +8365,7 @@ export default {
         const icon = level >= 2 ? "⚠️" : (level === 1 ? "🔔" : "✅");
         parts.push(`<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span>儲存庫 <strong style="color:var(--text);">${escHtml(syncMeta.owner)}/${escHtml(syncMeta.repo)}</strong></span><strong style="color:${colors[level]};">${escHtml(fmtStorageSize(info.sizeKB * 1024))}</strong></div>`);
         parts.push(`<div class="repo-size-meter" title="相對於 GitHub 建議上限 1 GB"><div style="width:${Math.max(pct, 1.5).toFixed(1)}%;background:${colors[level]};"></div></div>`);
-        parts.push(`<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);"><span>0</span><span>${pct.toFixed(pct < 10 ? 1 : 0)}%（建議上限 1 GB）</span></div>`);
+        parts.push(`<div style="display:flex;justify-content:space-between;font-size:var(--f11);color:var(--text-muted);"><span>0</span><span>${pct.toFixed(pct < 10 ? 1 : 0)}%（建議上限 1 GB）</span></div>`);
         const fileLine = info.fileBytes == null
           ? "同步檔：尚未建立或無法取得"
           : `同步檔（最新版本）：${escHtml(fmtStorageSize(info.fileBytes))}（GitHub 單檔 50 MB 警告、100 MB 拒收）`;
@@ -7958,7 +8389,7 @@ export default {
         if (info.isPrivate === false) {
           parts.push(`<div style="color:var(--red);font-weight:600;">⚠️ 此儲存庫目前為公開（Public），雖然內容已加密，仍建議改為 Private。</div>`);
         }
-        parts.push(`<div style="font-size:11px;color:var(--text-muted);">上次檢查：${escHtml(new Date(info.checkedAt).toLocaleString("zh-TW", { hour12: false }))}｜GitHub 的儲存庫大小為定期重新計算的近似值，剛同步完可能尚未更新。</div>`);
+        parts.push(`<div style="font-size:var(--f11);color:var(--text-muted);">上次檢查：${escHtml(new Date(info.checkedAt).toLocaleString("zh-TW", { hour12: false }))}｜GitHub 的儲存庫大小為定期重新計算的近似值，剛同步完可能尚未更新。</div>`);
 
         if (level >= 1) {
           const fb = Number(info.fileBytes) || 0;
@@ -8217,11 +8648,7 @@ export default {
     }
 
     function openSyncSettingsSection() {
-      switchView("settings");
-      setTimeout(() => {
-        const card = document.getElementById("settings-sync-card");
-        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 60);
+      openSettingsSection("settings-sync-card");
     }
 
     function onHeaderSyncClick() {
@@ -8608,6 +9035,9 @@ export default {
         scroller.scrollTop = 0;
       }
       updateTxTopBtn();
+      toggleTxFilterPanel(false);
+      const fab = document.getElementById("fab-add");
+      if (fab) fab.hidden = viewName === "settings"; // 設定頁以填表為主，避免遮住欄位
       if (viewName === "transactions") updateTxToolbarOffset();
     }
 
@@ -8628,6 +9058,7 @@ export default {
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        toggleTxFilterPanel(false);
         editingEntry = null;
         document.querySelectorAll(".modal-backdrop.open").forEach(m => m.classList.remove("open"));
       }
