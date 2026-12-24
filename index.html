@@ -710,6 +710,14 @@
       cursor: pointer;
     }
     .acc-order-row[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+    /* 清單很長時，操作按鈕仍固定在畫面頂端 */
+    .acc-order-tools { position: sticky; top: 0; z-index: 2; background: var(--surface-2); padding-top: 8px; margin-top: -8px; }
+    .acc-order-btns.two { grid-template-columns: repeat(2, 1fr); }
+    .acc-order-count { flex-shrink: 0; font-size: var(--f11); font-weight: 500; color: var(--text-muted); }
+    .label-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .label-link { background: none; border: none; color: var(--accent); font-size: var(--f12); font-weight: 600; padding: 4px 0 4px 8px; cursor: pointer; white-space: nowrap; }
+    .field-hint { font-size: var(--f11); color: var(--text-muted); margin-top: 4px; }
+    .field-hint[hidden] { display: none; }
     .acc-order-no { flex-shrink: 0; min-width: 1.4em; color: var(--text-muted); font-size: var(--f12); }
     .acc-order-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .acc-manage-title {
@@ -1565,7 +1573,7 @@
         <summary><div class="fold-head">
           <div class="fold-text">
             <div class="fold-title">ℹ️ 版本與更新</div>
-            <div class="fold-sub">目前 <span id="app-version-badge">v3.8.0</span>・重新載入以套用更新</div>
+            <div class="fold-sub">目前 <span id="app-version-badge">v3.10.0</span>・重新載入以套用更新</div>
           </div>
           <span class="fold-chev" aria-hidden="true">▸</span>
         </div></summary>
@@ -1575,7 +1583,7 @@
             <div>
               <div style="font-size:var(--f14);font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
               <div style="font-size:var(--f12);color:var(--text-muted);margin-top:2px;">
-                目前版本：<strong id="app-version-top" style="color:var(--text);">v3.8.0</strong>（支援台股＋台北富邦美股複委託）
+                目前版本：<strong id="app-version-top" style="color:var(--text);">v3.10.0</strong>（支援台股＋台北富邦美股複委託）
               </div>
             </div>
           </div>
@@ -1698,11 +1706,11 @@
         </div>
         <div id="acc-sort-desc" style="font-size:var(--f11);color:var(--text-muted);margin-bottom:12px;"></div>
         <div id="acc-order" class="acc-order" hidden>
-          <div class="acc-order-btns">
+          <div class="acc-order-tools"><div class="acc-order-btns">
             <button type="button" id="acc-order-top" class="btn" onclick="moveSelectedAccount('top')">置頂</button>
             <button type="button" id="acc-order-up" class="btn" onclick="moveSelectedAccount('up')">↑ 上移</button>
             <button type="button" id="acc-order-down" class="btn" onclick="moveSelectedAccount('down')">↓ 下移</button>
-          </div>
+          </div></div>
           <div id="acc-order-list"></div>
         </div>
         <div id="settings-accounts-list" style="margin-bottom:14px;"></div>
@@ -1735,6 +1743,39 @@
               <button class="btn btn-dark" style="width:100%;justify-content:center;" onclick="addAccount()">＋ 新增帳戶</button>
             </div>
           </div>
+        </div>
+      </details>
+
+      <details class="card fold" id="settings-categories-card" data-sec="cats">
+        <summary><div class="fold-head">
+          <div class="fold-text">
+            <div class="fold-title">🏷️ 收支分類管理</div>
+            <div class="fold-sub"><span id="cat-count"></span>・新增、改名、刪除、排序</div>
+          </div>
+          <span class="fold-chev" aria-hidden="true">▸</span>
+        </div></summary>
+        <div class="seg-control" style="margin-bottom:8px;">
+          <button type="button" id="cat-tab-EXPENSE" class="seg-btn active" onclick="setCategoryTab('EXPENSE')">支出分類</button>
+          <button type="button" id="cat-tab-INCOME" class="seg-btn" onclick="setCategoryTab('INCOME')">收入分類</button>
+        </div>
+        <div style="font-size:var(--f11);color:var(--text-muted);margin-bottom:10px;">先點選分類，再按下方按鈕。記帳時會依這個順序顯示，並同步到其他裝置。</div>
+        <div class="acc-order">
+          <div class="acc-order-tools">
+          <div class="acc-order-btns">
+            <button type="button" id="cat-top" class="btn" onclick="moveCategory('top')">置頂</button>
+            <button type="button" id="cat-up" class="btn" onclick="moveCategory('up')">↑ 上移</button>
+            <button type="button" id="cat-down" class="btn" onclick="moveCategory('down')">↓ 下移</button>
+          </div>
+          <div class="acc-order-btns two">
+            <button type="button" id="cat-rename" class="btn" onclick="renameCategory()">✎ 改名</button>
+            <button type="button" id="cat-delete" class="btn btn-danger" onclick="deleteCategory()">🗑️ 刪除</button>
+          </div>
+          </div>
+          <div id="cat-list"></div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="new-cat-name" maxlength="12" autocomplete="off" enterkeyhint="done" aria-label="新分類名稱" placeholder="新分類名稱" style="flex:1;min-width:0;" onkeydown="if(event.key==='Enter' &amp;&amp; !event.isComposing){event.preventDefault();addCategoryFromSettings();}" />
+          <button type="button" class="btn btn-primary" style="white-space:nowrap;" onclick="addCategoryFromSettings()">＋ 新增</button>
         </div>
       </details>
 
@@ -1866,7 +1907,7 @@
       </div>
 
       <div style="text-align:center;font-size:var(--f11);color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.8.0</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.10.0</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -1919,14 +1960,15 @@
               <input type="number" step="0.01" id="cash-amount" inputmode="decimal" placeholder="0" required />
             </div>
             <div class="form-group">
-              <label>分類</label>
-              <select id="cash-category"></select>
+              <div class="label-row"><label for="cash-category">分類</label><button type="button" class="label-link" onclick="quickAddCategory()">＋ 新增分類</button></div>
+              <select id="cash-category" onchange="applyCategoryAccount()"></select>
             </div>
           </div>
-          <div class="form-row">
+          <div class="form-row" style="align-items:start;">
             <div class="form-group">
               <label id="cash-acc-label">付款／入帳帳戶</label>
-              <select id="cash-account" onchange="cashAccountTouched = true; onCashAccountChange()"></select>
+              <select id="cash-account" onchange="cashAccountTouched = true; setCashAccountHint(''); onCashAccountChange()"></select>
+              <div id="cash-acc-hint" class="field-hint" aria-live="polite" hidden></div>
             </div>
             <div class="form-group">
               <label>日期</label>
@@ -2076,6 +2118,24 @@
   </div>
 
   <!-- 已清倉結算個股歷史紀錄 Modal（台股／美股分開檢視） -->
+  <div id="delete-category-modal" class="modal-backdrop" onclick="if(event.target===this) closeDeleteCategoryModal()">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="del-cat-title">
+      <div class="modal-header">
+        <h2 id="del-cat-title" style="overflow-wrap:anywhere;">刪除分類</h2>
+        <button type="button" class="close-btn" aria-label="關閉" onclick="closeDeleteCategoryModal()">✕</button>
+      </div>
+      <div class="form-group">
+        <label for="del-cat-target" id="del-cat-label"></label>
+        <select id="del-cat-target" onchange="updateDeleteCategoryNote()"></select>
+        <div id="del-cat-note" class="field-hint" style="font-size:var(--f12);line-height:1.6;" aria-live="polite"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <button type="button" class="btn" style="justify-content:center;min-height:48px;" onclick="closeDeleteCategoryModal()">取消</button>
+        <button type="button" id="del-cat-confirm" class="btn btn-danger" style="justify-content:center;min-height:48px;" onclick="confirmDeleteCategory()"></button>
+      </div>
+    </div>
+  </div>
+
   <div id="closed-positions-modal" class="modal-backdrop" onclick="if(event.target===this) closeClosedPositionsModal()">
     <div class="modal-sheet">
       <div class="modal-header">
@@ -2282,7 +2342,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.8.0";
+    const APP_VERSION = "v3.10.0";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -3172,7 +3232,7 @@ export default {
       "twFeeDiscount", "twMinFeeBoard", "twMinFeeOdd",
       "usFeeRate", "usMinFee", "usSecFeeRate", "usDivTaxRate",
       "usdTwdRate", "pnlColorMode", "quoteStatus", "quoteUpdatedAt", "twBondEtfTaxRate",
-      "accountSortMode", "accountOrder" // 使用者設定過才會寫入
+      "accountSortMode", "accountOrder", "expenseCategories", "incomeCategories" // 使用者設定過才會寫入
     ];
     // 僅存於本機、不寫入雲端同步檔的設定（Worker 網址改由配對碼／JSON 備份轉移，與設定頁說明一致）
     const LOCAL_ONLY_SETTING_KEYS = ["workerUrl"];
@@ -3238,7 +3298,7 @@ export default {
     const THEME_STORAGE_KEY = "smartLedger.themeMode";
     const THEME_LABELS = { auto: "跟隨系統", light: "淺色", dark: "深色" };
     // 類別圖表：冷暖色交錯，相鄰色塊容易分辨；淺色、深色模式共用
-    const CHART_CATEGORY_COLORS = ["#ea580c", "#0891b2", "#f59e0b", "#8b5cf6", "#10b981", "#ec4899", "#78716c"];
+    const CHART_CATEGORY_COLORS = ["#ea580c", "#0891b2", "#f59e0b", "#8b5cf6", "#10b981", "#ec4899", "#78716c", "#2563eb", "#84cc16", "#be123c", "#0f766e", "#a16207"];
 
     function getThemeMode() {
       let mode = "auto";
@@ -3496,8 +3556,9 @@ export default {
     let lastRepoSizeError = "";
     let lastRepoSizeAttemptMs = 0;
 
-    const EXPENSE_CATEGORIES = ["餐飲美食", "交通通勤", "日常採買", "居家帳單", "娛樂休閒", "醫療保健", "服飾美容", "其他支出"];
-    const INCOME_CATEGORIES = ["薪資獎金", "副業接案", "利息回饋", "紅包禮金", "其他收入"];
+    // 預設分類；使用者自訂後改存於設定 expenseCategories／incomeCategories
+    const DEFAULT_EXPENSE_CATEGORIES = ["餐飲美食", "交通通勤", "日常採買", "居家帳單", "娛樂休閒", "醫療保健", "服飾美容", "其他支出"];
+    const DEFAULT_INCOME_CATEGORIES = ["薪資獎金", "副業接案", "利息回饋", "紅包禮金", "其他收入"];
 
     function showToast(msg, durationMs = 2600) {
       const el = document.getElementById("toast");
@@ -4037,7 +4098,7 @@ export default {
       const ym = todayStr().slice(0, 7);
       document.getElementById("dash-month-label").textContent = ym;
       let mExp = 0, mInc = 0;
-      const catSums = {};
+      const catSums = Object.create(null); // 分類名稱由使用者輸入，避免撞到內建屬性名
 
       state.cashTransactions.forEach(tx => {
         if (!tx.date || !tx.date.startsWith(ym)) return;
@@ -5521,6 +5582,12 @@ export default {
     let cashAccountTouched = false; // 使用者是否已親自選過帳戶（切換收入／支出時才知道要不要保留）
     let selectedOrderAccId = null;
 
+    function getAccountUsageCutoff() {
+      const d = new Date();
+      const cut = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ACCOUNT_USAGE_DAYS);
+      return `${cut.getFullYear()}-${String(cut.getMonth() + 1).padStart(2, "0")}-${String(cut.getDate()).padStart(2, "0")}`;
+    }
+
     function getAccountSortMode() { return state.settings.accountSortMode === "MANUAL" ? "MANUAL" : "FREQ"; }
 
     // 自訂順序；尚未排入的新帳戶接在最後
@@ -5542,9 +5609,7 @@ export default {
     /* 依使用次數排序。usage：EXPENSE／INCOME／FROM（轉出）／TO（轉入）／STOCK／ALL
        依序比較：近 90 天同用途次數 → 同用途總次數 → 近 90 天所有用途次數 → 原順序 */
     function getFrequentAccounts(usage) {
-      const d = new Date();
-      const cut = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ACCOUNT_USAGE_DAYS);
-      const cutStr = `${cut.getFullYear()}-${String(cut.getMonth() + 1).padStart(2, "0")}-${String(cut.getDate()).padStart(2, "0")}`;
+      const cutStr = getAccountUsageCutoff();
       const stat = new Map(state.accounts.map((a, i) => [a.id, { recent: 0, total: 0, any: 0, i }]));
       const hit = (id, kind, date) => {
         const st = stat.get(id);
@@ -5579,6 +5644,272 @@ export default {
       if (cur && !state.accounts.some(a => a.id === cur)) return; // 編輯中的紀錄指向已刪除帳戶
       sel.innerHTML = accountOptionsHtml(getPickerAccounts(tab));
       if (cur && (editingEntry || cashAccountTouched)) sel.value = cur;
+    }
+
+    // ================= 收支分類（v3.9.0） =================
+    const CATEGORY_MAX_LEN = 12;
+    let categoryTab = "EXPENSE";
+    let selectedCategory = null;
+
+    function categoryKey(type) { return type === "INCOME" ? "incomeCategories" : "expenseCategories"; }
+
+    function getCategories(type) {
+      const saved = state.settings[categoryKey(type)];
+      const list = Array.isArray(saved)
+        ? [...new Set(saved.filter(c => typeof c === "string").map(c => c.trim()).filter(Boolean))]
+        : [];
+      return list.length ? list : (type === "INCOME" ? DEFAULT_INCOME_CATEGORIES : DEFAULT_EXPENSE_CATEGORIES).slice();
+    }
+
+    function fillCategorySelect(type, selected) {
+      const sel = document.getElementById("cash-category");
+      sel.innerHTML = getCategories(type).map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join("");
+      if (selected) sel.value = selected;
+    }
+
+    // 某分類最常搭配的帳戶：近 90 天次數 → 總次數 → 最近一次使用；沒有紀錄時回傳 null
+    function getTopAccountForCategory(type, category) {
+      const cutStr = getAccountUsageCutoff();
+      const stat = new Map();
+      state.cashTransactions.forEach(t => {
+        if (t.type !== type || t.category !== category) return;
+        const st = stat.get(t.accountId) || { recent: 0, total: 0, last: "" };
+        const d = String(t.date || "");
+        st.total++;
+        if (d >= cutStr) st.recent++;
+        if (d > st.last) st.last = d;
+        stat.set(t.accountId, st);
+      });
+      const ranked = state.accounts.filter(a => stat.has(a.id)).sort((a, b) => {
+        const x = stat.get(a.id), y = stat.get(b.id);
+        return (y.recent - x.recent) || (y.total - x.total) || cmpStr(y.last, x.last);
+      });
+      return ranked[0] || null;
+    }
+
+    function setCashAccountHint(text) {
+      const el = document.getElementById("cash-acc-hint");
+      el.textContent = text;
+      el.hidden = !text;
+    }
+
+    // 選分類時帶入最常搭配的帳戶；編輯舊紀錄或使用者已親自選過帳戶時不更動
+    function applyCategoryAccount() {
+      setCashAccountHint("");
+      if (currentEntryTab !== "TRANSFER" && !editingEntry && !cashAccountTouched) {
+        const sel = document.getElementById("cash-account");
+        const cat = document.getElementById("cash-category").value;
+        const top = getTopAccountForCategory(currentEntryTab, cat);
+        if (top) {
+          sel.value = top.id;
+          setCashAccountHint(`已帶入「${cat}」最常用的帳戶`);
+        } else if (sel.options.length) {
+          sel.selectedIndex = 0;
+        }
+      }
+      onCashAccountChange();
+    }
+
+    // 回傳整理後的名稱；不合規則時提示並回傳 null
+    function checkCategoryName(raw, type) {
+      const name = String(raw || "").replace(/\s+/g, " ").trim();
+      if (!name) { showToast("請輸入分類名稱"); return null; }
+      if (name.length > CATEGORY_MAX_LEN) { showToast(`分類名稱最多 ${CATEGORY_MAX_LEN} 個字`); return null; }
+      if (getCategories(type).includes(name)) { showToast(`已經有「${name}」這個分類`); return null; }
+      return name;
+    }
+
+    async function saveCategories(type, list) {
+      const saving = saveSetting(categoryKey(type), list); // 記憶體立即更新，連續點按不會遺漏
+      renderCategoryManager();
+      await saving;
+      markDirtyAndScheduleSync();
+    }
+
+    async function addCategoryFromSettings() {
+      const input = document.getElementById("new-cat-name");
+      const name = checkCategoryName(input.value, categoryTab);
+      if (!name) return;
+      input.value = "";
+      selectedCategory = name;
+      await saveCategories(categoryTab, [...getCategories(categoryTab), name]);
+      showToast(`已新增分類「${name}」`);
+    }
+
+    async function quickAddCategory() {
+      const type = currentEntryTab === "INCOME" ? "INCOME" : "EXPENSE";
+      const raw = prompt(`新增${type === "INCOME" ? "收入" : "支出"}分類（最多 ${CATEGORY_MAX_LEN} 個字）`);
+      if (raw === null) return;
+      const name = checkCategoryName(raw, type);
+      if (!name) return;
+      const saving = saveCategories(type, [...getCategories(type), name]);
+      fillCategorySelect(type, name);
+      applyCategoryAccount();
+      await saving;
+      showToast(`已新增分類「${name}」`);
+    }
+
+    function setCategoryTab(type) {
+      categoryTab = type;
+      selectedCategory = null;
+      renderCategoryManager();
+    }
+
+    function selectCategory(name) {
+      selectedCategory = name;
+      renderCategoryManager();
+    }
+
+    async function moveCategory(dir) {
+      const list = getCategories(categoryTab);
+      const from = list.indexOf(selectedCategory);
+      if (from < 0) return;
+      const to = dir === "top" ? 0 : from + (dir === "up" ? -1 : 1);
+      if (to < 0 || to >= list.length || to === from) return;
+      list.splice(to, 0, list.splice(from, 1)[0]);
+      await saveCategories(categoryTab, list);
+    }
+
+    function countCategoryRecords(type, name) {
+      return state.cashTransactions.filter(t => t.type === type && t.category === name).length;
+    }
+
+    // 改名：清單與既有紀錄在同一個資料庫交易中更新，避免只改到一半
+    async function renameCategory() {
+      const type = categoryTab, oldName = selectedCategory;
+      const list = getCategories(type);
+      const idx = list.indexOf(oldName);
+      if (idx < 0) return;
+      const raw = prompt(`將「${oldName}」改名為（最多 ${CATEGORY_MAX_LEN} 個字）`, oldName);
+      if (raw === null || raw.trim() === oldName) return;
+      const name = checkCategoryName(raw, type);
+      if (!name) return;
+      const n = countCategoryRecords(type, oldName);
+      if (n && !confirm(`有 ${FMT_INT.format(n)} 筆紀錄使用「${oldName}」，會一起改為「${name}」。\n\n確定改名嗎？`)) return;
+
+      list[idx] = name;
+      let moved;
+      try {
+        moved = await reassignCategory(type, oldName, name, list);
+      } catch (e) {
+        showToast("改名失敗，資料沒有變更");
+        return;
+      }
+      showToast(`已改名為「${name}」${moved ? `，更新 ${FMT_INT.format(moved)} 筆紀錄` : ""}`);
+    }
+
+    // 將既有紀錄由 fromName 改為 toName，並儲存新的分類清單；回傳更新筆數
+    async function reassignCategory(type, fromName, toName, newList) {
+      const ts = nowIso();
+      const key = categoryKey(type);
+      const changed = new Map();
+      state.allCashTransactions.forEach(t => {
+        if (t && !t.deletedAt && t.type === type && t.category === fromName) changed.set(t.id, { ...t, category: toName, updatedAt: ts });
+      });
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(["cash_transactions", "settings"], "readwrite");
+        changed.forEach(t => tx.objectStore("cash_transactions").put(t));
+        tx.objectStore("settings").put({ key, value: newList, updatedAt: ts });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error || new Error("交易中止"));
+      });
+      state.settings[key] = newList;
+      state.settingTimestamps[key] = ts;
+      state.allCashTransactions = state.allCashTransactions.map(t => (t && changed.get(t.id)) || t);
+      selectedCategory = toName;
+      rebuildActiveState();
+      markDirtyAndScheduleSync();
+      refreshAllViews();
+      renderCategoryManager();
+      return changed.size;
+    }
+
+    let deletingCategory = null; // { type, name }：刪除視窗目前處理的分類
+
+    async function removeCategoryFromList(type, name) {
+      selectedCategory = null;
+      await saveCategories(type, getCategories(type).filter(c => c !== name));
+      showToast(`已移除分類「${name}」`);
+    }
+
+    // 沒有紀錄：直接確認；有紀錄：開啟視窗選擇舊紀錄的處理方式
+    async function deleteCategory() {
+      const type = categoryTab, name = selectedCategory;
+      const list = getCategories(type);
+      if (!list.includes(name)) return;
+      if (list.length <= 1) { showToast("至少要保留一個分類"); return; }
+      const n = countCategoryRecords(type, name);
+      if (!n) {
+        if (confirm(`確定要刪除分類「${name}」嗎？`)) await removeCategoryFromList(type, name);
+        return;
+      }
+      deletingCategory = { type, name };
+      document.getElementById("del-cat-title").textContent = `刪除「${name}」`;
+      document.getElementById("del-cat-label").textContent = `已有的 ${FMT_INT.format(n)} 筆紀錄要怎麼處理？`;
+      document.getElementById("del-cat-target").innerHTML = `<option value="">保留原分類名稱</option>`
+        + list.filter(c => c !== name).map(c => `<option value="${escHtml(c)}">併入「${escHtml(c)}」</option>`).join("");
+      updateDeleteCategoryNote();
+      document.getElementById("delete-category-modal").classList.add("open");
+    }
+
+    function updateDeleteCategoryNote() {
+      if (!deletingCategory) return;
+      const { type, name } = deletingCategory;
+      const target = document.getElementById("del-cat-target").value;
+      document.getElementById("del-cat-note").textContent = target
+        ? `${FMT_INT.format(countCategoryRecords(type, name))} 筆紀錄的分類會改為「${target}」，金額、帳戶、日期與備註不變。併入後無法自動復原。`
+        : `紀錄仍顯示「${name}」，但記帳選單不再出現這個分類。`;
+      document.getElementById("del-cat-confirm").textContent = target ? "併入並刪除" : "刪除分類";
+    }
+
+    function closeDeleteCategoryModal() {
+      deletingCategory = null;
+      document.getElementById("delete-category-modal").classList.remove("open");
+    }
+
+    async function confirmDeleteCategory() {
+      if (!deletingCategory) return;
+      const { type, name } = deletingCategory;
+      const target = document.getElementById("del-cat-target").value;
+      closeDeleteCategoryModal(); // 先關閉，避免連點重複執行
+      // 視窗開啟期間，背景同步可能已更新分類清單
+      const list = getCategories(type);
+      if (!list.includes(name) || list.length <= 1 || (target && !list.includes(target))) {
+        renderCategoryManager();
+        showToast("分類清單已有變動，請再操作一次");
+        return;
+      }
+      if (!target) { await removeCategoryFromList(type, name); return; }
+      try {
+        const moved = await reassignCategory(type, name, target, list.filter(c => c !== name));
+        showToast(`已將 ${FMT_INT.format(moved)} 筆紀錄併入「${target}」`);
+      } catch (e) {
+        showToast("併入失敗，資料沒有變更");
+      }
+    }
+
+    function renderCategoryManager() {
+      const box = document.getElementById("cat-list");
+      if (!box) return;
+      const exp = getCategories("EXPENSE"), inc = getCategories("INCOME");
+      document.getElementById("cat-count").textContent = `支出 ${exp.length} 項、收入 ${inc.length} 項`;
+      ["EXPENSE", "INCOME"].forEach(t => document.getElementById(`cat-tab-${t}`).classList.toggle("active", t === categoryTab));
+      const list = categoryTab === "INCOME" ? inc : exp;
+      const idx = list.indexOf(selectedCategory);
+      document.getElementById("cat-top").disabled = idx <= 0;
+      document.getElementById("cat-up").disabled = idx <= 0;
+      document.getElementById("cat-down").disabled = idx < 0 || idx === list.length - 1;
+      document.getElementById("cat-rename").disabled = idx < 0;
+      document.getElementById("cat-delete").disabled = idx < 0 || list.length <= 1;
+      const counts = new Map();
+      state.cashTransactions.forEach(t => { if (t.type === categoryTab) counts.set(t.category, (counts.get(t.category) || 0) + 1); });
+      box.innerHTML = list.map((c, i) => `
+        <button type="button" class="acc-order-row" aria-pressed="${i === idx}" onclick="selectCategory(${jsArg(c)})">
+          <span class="acc-order-no">${i + 1}</span>
+          <span class="acc-order-name">${escHtml(c)}</span>
+          <span class="acc-order-count">${FMT_INT.format(counts.get(c) || 0)} 筆</span>
+        </button>`).join("");
     }
 
     async function setAccountSortMode(mode) {
@@ -5693,10 +6024,9 @@ export default {
         if (!isTransfer) document.getElementById("tf-to-amount").required = false;
 
         if (!isTransfer) {
-          const cats = tab === "EXPENSE" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
-          document.getElementById("cash-category").innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
+          fillCategorySelect(tab);
           refreshCashAccountSelect(tab);
-          onCashAccountChange();
+          applyCategoryAccount();
         } else {
           onTransferAccountChange();
         }
@@ -6085,6 +6415,10 @@ export default {
 
       try {
         renderSettingsAccountsList();
+      } catch (e) {}
+
+      try {
+        renderCategoryManager();
       } catch (e) {}
 
       try {
