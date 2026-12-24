@@ -200,6 +200,7 @@
     html.ios-standalone, html.ios-standalone body {
       height: 100vh;
     }
+    button { color: var(--text); } /* iOS 會把未指定顏色的按鈕文字顯示為系統藍 */
     button, .seg-btn, .nav-item, .pill, .btn, .price-editable {
       touch-action: manipulation;
     }
@@ -686,6 +687,31 @@
       margin-bottom: 8px;
     }
     .acc-manage-info { flex: 1; min-width: 0; }
+    /* 自訂帳戶順序：先點選帳戶，再用固定位置的按鈕移動 */
+    .acc-order { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin-bottom: 10px; background: var(--surface-2); }
+    .acc-order[hidden] { display: none; }
+    .acc-order-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+    .acc-order-btns .btn { justify-content: center; min-height: 48px; padding-left: 4px; padding-right: 4px; }
+    .acc-order-btns .btn:disabled { opacity: .45; }
+    .acc-order-row {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 46px;
+      padding: 6px 10px;
+      border: 2px solid transparent;
+      border-bottom-color: var(--border);
+      border-radius: 8px;
+      background: none;
+      font-size: var(--f13);
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+    }
+    .acc-order-row[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+    .acc-order-no { flex-shrink: 0; min-width: 1.4em; color: var(--text-muted); font-size: var(--f12); }
+    .acc-order-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .acc-manage-title {
       font-size: var(--f13);
       font-weight: 700;
@@ -784,6 +810,7 @@
       border-bottom: 1px solid var(--border);
       vertical-align: middle;
     }
+    #trend-monthly-table-wrap { overflow-x: auto; }
     .mini-table th.num, .mini-table td.num { text-align: right; white-space: nowrap; }
     .mini-table tr:last-child td { border-bottom: none; }
     .snap-item {
@@ -1538,7 +1565,7 @@
         <summary><div class="fold-head">
           <div class="fold-text">
             <div class="fold-title">ℹ️ 版本與更新</div>
-            <div class="fold-sub">目前 <span id="app-version-badge">v3.7.0</span>・重新載入以套用更新</div>
+            <div class="fold-sub">目前 <span id="app-version-badge">v3.8.0</span>・重新載入以套用更新</div>
           </div>
           <span class="fold-chev" aria-hidden="true">▸</span>
         </div></summary>
@@ -1548,7 +1575,7 @@
             <div>
               <div style="font-size:var(--f14);font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
               <div style="font-size:var(--f12);color:var(--text-muted);margin-top:2px;">
-                目前版本：<strong id="app-version-top" style="color:var(--text);">v3.7.0</strong>（支援台股＋台北富邦美股複委託）
+                目前版本：<strong id="app-version-top" style="color:var(--text);">v3.8.0</strong>（支援台股＋台北富邦美股複委託）
               </div>
             </div>
           </div>
@@ -1660,10 +1687,24 @@
         <summary><div class="fold-head">
           <div class="fold-text">
             <div class="fold-title">💳 帳戶清單管理</div>
-            <div class="fold-sub"><span id="settings-acc-count">共 0 個帳戶</span>・新增、改名、修正餘額</div>
+            <div class="fold-sub"><span id="settings-acc-count">共 0 個帳戶</span>・新增、改名、排序、修正餘額</div>
           </div>
           <span class="fold-chev" aria-hidden="true">▸</span>
         </div></summary>
+        <div style="font-size:var(--f13);font-weight:700;margin-bottom:5px;">記帳時的帳戶順序</div>
+        <div class="seg-control" style="margin-bottom:6px;">
+          <button type="button" id="acc-sort-FREQ" class="seg-btn active" onclick="setAccountSortMode('FREQ')">常用的在前</button>
+          <button type="button" id="acc-sort-MANUAL" class="seg-btn" onclick="setAccountSortMode('MANUAL')">自訂順序</button>
+        </div>
+        <div id="acc-sort-desc" style="font-size:var(--f11);color:var(--text-muted);margin-bottom:12px;"></div>
+        <div id="acc-order" class="acc-order" hidden>
+          <div class="acc-order-btns">
+            <button type="button" id="acc-order-top" class="btn" onclick="moveSelectedAccount('top')">置頂</button>
+            <button type="button" id="acc-order-up" class="btn" onclick="moveSelectedAccount('up')">↑ 上移</button>
+            <button type="button" id="acc-order-down" class="btn" onclick="moveSelectedAccount('down')">↓ 下移</button>
+          </div>
+          <div id="acc-order-list"></div>
+        </div>
         <div id="settings-accounts-list" style="margin-bottom:14px;"></div>
 
         <div style="border-top:1px dashed var(--border);padding-top:12px;">
@@ -1825,7 +1866,7 @@
       </div>
 
       <div style="text-align:center;font-size:var(--f11);color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.7.0</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.8.0</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -1885,7 +1926,7 @@
           <div class="form-row">
             <div class="form-group">
               <label id="cash-acc-label">付款／入帳帳戶</label>
-              <select id="cash-account" onchange="onCashAccountChange()"></select>
+              <select id="cash-account" onchange="cashAccountTouched = true; onCashAccountChange()"></select>
             </div>
             <div class="form-group">
               <label>日期</label>
@@ -2241,7 +2282,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.7.0";
+    const APP_VERSION = "v3.8.0";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -3130,7 +3171,8 @@ export default {
     const SYNCED_SETTING_KEYS = [
       "twFeeDiscount", "twMinFeeBoard", "twMinFeeOdd",
       "usFeeRate", "usMinFee", "usSecFeeRate", "usDivTaxRate",
-      "usdTwdRate", "pnlColorMode", "quoteStatus", "quoteUpdatedAt", "twBondEtfTaxRate"
+      "usdTwdRate", "pnlColorMode", "quoteStatus", "quoteUpdatedAt", "twBondEtfTaxRate",
+      "accountSortMode", "accountOrder" // 使用者設定過才會寫入
     ];
     // 僅存於本機、不寫入雲端同步檔的設定（Worker 網址改由配對碼／JSON 備份轉移，與設定頁說明一致）
     const LOCAL_ONLY_SETTING_KEYS = ["workerUrl"];
@@ -3951,7 +3993,7 @@ export default {
 
       let twAccHtml = "";
       let usAccHtml = "";
-      state.accounts.forEach(acc => {
+      getDisplayAccounts().forEach(acc => {
         const bal = balMap[acc.id] || 0;
         const cur = acc.currency || "TWD";
         const displayNeg = cur === "USD" ? (Math.round(bal * 100) < 0) : (Math.round(bal) < 0);
@@ -5474,15 +5516,133 @@ export default {
       document.getElementById("entry-modal").classList.remove("open");
     }
 
+    // ================= 帳戶排序（v3.8.0） =================
+    const ACCOUNT_USAGE_DAYS = 90;
+    let cashAccountTouched = false; // 使用者是否已親自選過帳戶（切換收入／支出時才知道要不要保留）
+    let selectedOrderAccId = null;
+
+    function getAccountSortMode() { return state.settings.accountSortMode === "MANUAL" ? "MANUAL" : "FREQ"; }
+
+    // 自訂順序；尚未排入的新帳戶接在最後
+    function getManualAccounts() {
+      const order = Array.isArray(state.settings.accountOrder) ? state.settings.accountOrder : [];
+      const pos = new Map(order.map((id, i) => [id, i]));
+      const at = a => (pos.has(a.id) ? pos.get(a.id) : Infinity);
+      return state.accounts
+        .map((a, i) => ({ a, i }))
+        .sort((x, y) => (at(x.a) === at(y.a) ? x.i - y.i : at(x.a) - at(y.a)))
+        .map(x => x.a);
+    }
+
+    // 總覽與設定頁：自訂順序時跟著調整；「常用的在前」時維持原順序，避免位置一直變動
+    function getDisplayAccounts() {
+      return getAccountSortMode() === "MANUAL" ? getManualAccounts() : state.accounts;
+    }
+
+    /* 依使用次數排序。usage：EXPENSE／INCOME／FROM（轉出）／TO（轉入）／STOCK／ALL
+       依序比較：近 90 天同用途次數 → 同用途總次數 → 近 90 天所有用途次數 → 原順序 */
+    function getFrequentAccounts(usage) {
+      const d = new Date();
+      const cut = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ACCOUNT_USAGE_DAYS);
+      const cutStr = `${cut.getFullYear()}-${String(cut.getMonth() + 1).padStart(2, "0")}-${String(cut.getDate()).padStart(2, "0")}`;
+      const stat = new Map(state.accounts.map((a, i) => [a.id, { recent: 0, total: 0, any: 0, i }]));
+      const hit = (id, kind, date) => {
+        const st = stat.get(id);
+        if (!st) return;
+        const isRecent = String(date || "") >= cutStr;
+        if (isRecent) st.any++;
+        if (usage === "ALL" || usage === kind) { st.total++; if (isRecent) st.recent++; }
+      };
+      state.cashTransactions.forEach(t => {
+        if (t.type === "TRANSFER") { hit(t.accountId, "FROM", t.date); hit(t.toAccountId, "TO", t.date); }
+        else hit(t.accountId, t.type === "INCOME" ? "INCOME" : "EXPENSE", t.date);
+      });
+      state.stockTrades.forEach(t => hit(t.settlementAccountId, "STOCK", t.date));
+      return state.accounts.slice().sort((a, b) => {
+        const x = stat.get(a.id), y = stat.get(b.id);
+        return (y.recent - x.recent) || (y.total - x.total) || (y.any - x.any) || (x.i - y.i);
+      });
+    }
+
+    function getPickerAccounts(usage) {
+      return getAccountSortMode() === "MANUAL" ? getManualAccounts() : getFrequentAccounts(usage);
+    }
+
+    function accountOptionsHtml(list) {
+      return list.map(a => `<option value="${escHtml(a.id)}">${escHtml(a.name)} (${escHtml(a.currency || "TWD")})</option>`).join("");
+    }
+
+    // 支出與收入各自依用途排序；使用者已選過帳戶或正在編輯時保留原選擇
+    function refreshCashAccountSelect(tab) {
+      const sel = document.getElementById("cash-account");
+      const cur = sel.value;
+      if (cur && !state.accounts.some(a => a.id === cur)) return; // 編輯中的紀錄指向已刪除帳戶
+      sel.innerHTML = accountOptionsHtml(getPickerAccounts(tab));
+      if (cur && (editingEntry || cashAccountTouched)) sel.value = cur;
+    }
+
+    async function setAccountSortMode(mode) {
+      if ((mode !== "FREQ" && mode !== "MANUAL") || mode === getAccountSortMode()) return;
+      // 第一次使用自訂順序時，以目前的常用程度作為起點
+      if (mode === "MANUAL" && !(Array.isArray(state.settings.accountOrder) && state.settings.accountOrder.length)) {
+        await saveSetting("accountOrder", getFrequentAccounts("ALL").map(a => a.id));
+      }
+      await saveSetting("accountSortMode", mode);
+      dirtyViews.dashboard = true;
+      markDirtyAndScheduleSync();
+      renderSettingsAccountsList();
+      showToast(mode === "MANUAL" ? "帳戶順序：自訂" : "帳戶順序：常用的在前");
+    }
+
+    function selectOrderAccount(id) {
+      selectedOrderAccId = id;
+      renderAccountOrderUI();
+    }
+
+    async function moveSelectedAccount(dir) {
+      const ids = getManualAccounts().map(a => a.id);
+      const from = ids.indexOf(selectedOrderAccId);
+      if (from < 0) return;
+      const to = dir === "top" ? 0 : from + (dir === "up" ? -1 : 1);
+      if (to < 0 || to >= ids.length || to === from) return;
+      ids.splice(to, 0, ids.splice(from, 1)[0]);
+      const saving = saveSetting("accountOrder", ids); // 記憶體立即更新，連續點按不會遺漏
+      dirtyViews.dashboard = true;
+      renderSettingsAccountsList();
+      await saving;
+      markDirtyAndScheduleSync();
+    }
+
+    function renderAccountOrderUI() {
+      const box = document.getElementById("acc-order");
+      if (!box) return;
+      const manual = getAccountSortMode() === "MANUAL";
+      ["FREQ", "MANUAL"].forEach(m => document.getElementById(`acc-sort-${m}`).classList.toggle("active", (m === "MANUAL") === manual));
+      document.getElementById("acc-sort-desc").textContent = manual
+        ? "點選帳戶，再按「上移」或「下移」。總覽的帳戶餘額也會照這個順序，並同步到其他裝置。"
+        : `依近 ${ACCOUNT_USAGE_DAYS} 天的使用次數自動排序；支出、收入、轉帳與股票各自計算。`;
+      box.hidden = !manual;
+      if (!manual) return;
+      const list = getManualAccounts();
+      const idx = list.findIndex(a => a.id === selectedOrderAccId);
+      document.getElementById("acc-order-top").disabled = idx <= 0;
+      document.getElementById("acc-order-up").disabled = idx <= 0;
+      document.getElementById("acc-order-down").disabled = idx < 0 || idx === list.length - 1;
+      document.getElementById("acc-order-list").innerHTML = list.map((a, i) => `
+        <button type="button" class="acc-order-row" aria-pressed="${i === idx}" onclick="selectOrderAccount(${jsArg(a.id)})">
+          <span class="acc-order-no">${i + 1}</span>
+          <span class="acc-order-name">${escHtml(a.name)}</span>
+          <span class="badge ${a.currency === "USD" ? "badge-usd" : "badge-twd"}">${escHtml(a.currency || "TWD")}</span>
+        </button>`).join("");
+    }
+
     function populateAccountSelects() {
-      const cashAccSel = document.getElementById("cash-account");
       const tfFromSel = document.getElementById("tf-from-account");
       const tfToSel = document.getElementById("tf-to-account");
-
-      const optsHtml = state.accounts.map(a => `<option value="${escHtml(a.id)}">${escHtml(a.name)} (${escHtml(a.currency || "TWD")})</option>`).join("");
-      cashAccSel.innerHTML = optsHtml;
-      tfFromSel.innerHTML = optsHtml;
-      tfToSel.innerHTML = optsHtml;
+      cashAccountTouched = false;
+      document.getElementById("cash-account").innerHTML = accountOptionsHtml(getPickerAccounts("EXPENSE"));
+      tfFromSel.innerHTML = accountOptionsHtml(getPickerAccounts("FROM"));
+      tfToSel.innerHTML = accountOptionsHtml(getPickerAccounts("TO"));
 
       // 預設轉帳為 台幣銀行 -> 美金複委託交割戶（方便換匯演示）
       const twBank = state.accounts.find(a => a.currency === "TWD" && a.type === "BANK") || state.accounts[0];
@@ -5496,9 +5656,10 @@ export default {
     function populateStockAccounts() {
       const stkAccSel = document.getElementById("stk-account");
       const targetCur = currentFormStockMarket === "US" ? "USD" : "TWD";
-      const filtered = state.accounts.filter(a => a.currency === targetCur);
-      const list = filtered.length ? filtered : state.accounts;
-      stkAccSel.innerHTML = list.map(a => `<option value="${escHtml(a.id)}">${escHtml(a.name)} (${escHtml(a.currency || "TWD")})</option>`).join("");
+      const sorted = getPickerAccounts("STOCK");
+      const filtered = sorted.filter(a => a.currency === targetCur);
+      const list = filtered.length ? filtered : sorted;
+      stkAccSel.innerHTML = accountOptionsHtml(list);
       // 優先選交割戶
       const preferredType = currentFormStockMarket === "US" ? "US_SETTLEMENT" : "TW_SETTLEMENT";
       const pref = list.find(a => a.type === preferredType);
@@ -5534,6 +5695,7 @@ export default {
         if (!isTransfer) {
           const cats = tab === "EXPENSE" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES;
           document.getElementById("cash-category").innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
+          refreshCashAccountSelect(tab);
           onCashAccountChange();
         } else {
           onTransferAccountChange();
@@ -5994,6 +6156,7 @@ export default {
       const countEl = document.getElementById("settings-acc-count");
       if (!container) return;
       if (countEl) countEl.textContent = `共 ${state.accounts.length} 個帳戶`;
+      renderAccountOrderUI();
 
       if (!state.accounts.length) {
         container.innerHTML = `<div style="font-size:var(--f12);color:var(--text-muted);text-align:center;padding:10px;">尚無任何帳戶，請於下方新增。</div>`;
@@ -6001,7 +6164,7 @@ export default {
       }
 
       const balMap = computeAccountBalances();
-      container.innerHTML = state.accounts.map(acc => {
+      container.innerHTML = getDisplayAccounts().map(acc => {
         const cur = acc.currency || "TWD";
         const curBal = balMap[acc.id] ?? (Number(acc.initialBalance) || 0);
         const initBal = Number(acc.initialBalance) || 0;
