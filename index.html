@@ -1092,6 +1092,22 @@
     }
     .toggle-switch input:checked + .toggle-slider { background: var(--accent-bg); }
     .toggle-switch input:checked + .toggle-slider::before { transform: translateX(20px); }
+    .sync-reminder {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      background: var(--note-bg);
+      color: var(--note-text);
+      border-bottom: 1px solid var(--border);
+      font-size: var(--f13);
+      font-weight: 600;
+    }
+    .sync-reminder[hidden], #sync-leave-row[hidden] { display: none; }
+    .sync-reminder > span { flex: 1; min-width: 0; }
+    .sync-reminder .btn { min-height: 44px; white-space: nowrap; }
+    .sync-reminder .close-btn { flex-shrink: 0; }
     .sync-status-banner {
       display: flex;
       flex-wrap: wrap;
@@ -1275,11 +1291,17 @@
         <h1>智慧記帳本</h1>
       </div>
       <div class="header-actions">
-        <button id="header-sync-btn" class="sync-pill" onclick="onHeaderSyncClick()" title="雲端同步狀態（點擊立即同步或設定）">☁️ 未設定</button>
+        <button id="header-sync-btn" class="sync-pill" onclick="onHeaderSyncClick()" title="雲端同步狀態（點一下立即同步）">☁️ 未設定</button>
         <button id="header-fx-btn" class="fx-pill" onclick="quickEditFxRate()" title="點擊微調美元匯率">USD/TWD 32.45</button>
       </div>
     </div>
   </header>
+
+  <div id="sync-reminder" class="sync-reminder" role="status" hidden>
+    <span>有變更還沒上傳到雲端</span>
+    <button type="button" class="btn btn-primary" onclick="onHeaderSyncClick()">立即上傳</button>
+    <button type="button" class="close-btn" aria-label="稍後再說" onclick="hideSyncReminder()">✕</button>
+  </div>
 
   <div id="toast" class="toast"></div>
 
@@ -1573,7 +1595,7 @@
         <summary><div class="fold-head">
           <div class="fold-text">
             <div class="fold-title">ℹ️ 版本與更新</div>
-            <div class="fold-sub">目前 <span id="app-version-badge">v3.10.0</span>・重新載入以套用更新</div>
+            <div class="fold-sub">目前 <span id="app-version-badge">v3.11.0</span>・重新載入以套用更新</div>
           </div>
           <span class="fold-chev" aria-hidden="true">▸</span>
         </div></summary>
@@ -1583,7 +1605,7 @@
             <div>
               <div style="font-size:var(--f14);font-weight:800;">智慧記帳本 — 離線優先雙軌 PWA</div>
               <div style="font-size:var(--f12);color:var(--text-muted);margin-top:2px;">
-                目前版本：<strong id="app-version-top" style="color:var(--text);">v3.10.0</strong>（支援台股＋台北富邦美股複委託）
+                目前版本：<strong id="app-version-top" style="color:var(--text);">v3.11.0</strong>（支援台股＋台北富邦美股複委託）
               </div>
             </div>
           </div>
@@ -1611,20 +1633,28 @@
         <div class="sync-status-banner">
           <div>
             <div style="font-weight:700;color:var(--text);" id="sync-status-text">尚未綁定 GitHub 私人儲存庫</div>
-            <div style="font-size:var(--f11);color:var(--text-muted);margin-top:2px;" id="sync-last-time">設定完成後可於 iPhone 與 iPad 自動雙向同步</div>
+            <div style="font-size:var(--f11);color:var(--text-muted);margin-top:2px;" id="sync-last-time">設定完成後，iPhone 與 iPad 可共用同一份帳目</div>
           </div>
           <button type="button" id="btn-sync-now" class="btn btn-primary" onclick="syncWithCloud({ silent: false, reason: 'manual' })">🔄 立即同步</button>
         </div>
 
         <div class="toggle-row">
           <div>
-            <div style="font-size:var(--f12-5);font-weight:700;">自動同步（開啟自動拉取 ＋ 編輯後自動上傳）</div>
-            <div style="font-size:var(--f11);color:var(--text-muted);">返回前景透過 ETag 快速檢查同步，記帳修改後 15 秒批次壓縮加密上傳</div>
+            <div style="font-size:var(--f12-5);font-weight:700;">修改後自動上傳</div>
+            <div id="sync-auto-desc" style="font-size:var(--f11);color:var(--text-muted);"></div>
           </div>
           <label class="toggle-switch">
-            <input type="checkbox" id="sync-auto-toggle" checked onchange="onToggleAutoSync()" />
+            <input type="checkbox" id="sync-auto-toggle" aria-label="修改後自動上傳" onchange="onToggleAutoSync()" />
             <span class="toggle-slider"></span>
           </label>
+        </div>
+        <div id="sync-leave-row" style="margin-bottom:12px;">
+          <div style="font-size:var(--f12-5);font-weight:700;margin-bottom:5px;">離開 App 時，還有變更沒上傳</div>
+          <div class="seg-control" style="margin-bottom:5px;">
+            <button type="button" id="sync-leave-UPLOAD" class="seg-btn active" onclick="setSyncLeaveAction('UPLOAD')">自動上傳</button>
+            <button type="button" id="sync-leave-REMIND" class="seg-btn" onclick="setSyncLeaveAction('REMIND')">下次開啟時提醒</button>
+          </div>
+          <div id="sync-leave-desc" style="font-size:var(--f11);color:var(--text-muted);"></div>
         </div>
 
         <div class="form-row">
@@ -1907,7 +1937,7 @@
       </div>
 
       <div style="text-align:center;font-size:var(--f11);color:var(--text-muted);padding:6px 0 14px;">
-        智慧記帳本 <span id="app-version-footer">v3.10.0</span> • Local-First E2EE Sync PWA
+        智慧記帳本 <span id="app-version-footer">v3.11.0</span> • Local-First E2EE Sync PWA
       </div>
     </section>
   </main>
@@ -2342,7 +2372,7 @@
   </div>
 
   <script>
-    const APP_VERSION = "v3.10.0";
+    const APP_VERSION = "v3.11.0";
 
     // 內嵌 Cloudflare Worker 程式碼供設定頁面一鍵複製
     const WORKER_TEMPLATE_CODE = `/**
@@ -3273,11 +3303,13 @@ export default {
       path: "smart-ledger-sync.json",
       token: "",
       passphrase: "",
-      autoSync: true,
+      autoUpload: false,         // 修改後自動上傳（v3.11.0 起預設關閉）
+      leaveAction: "UPLOAD",     // 手動上傳模式下，離開 App 時：UPLOAD 自動上傳｜REMIND 下次開啟時提醒
       remoteSha: "",
       remoteEtag: "",
       lastSyncedAt: "",
-      dirty: false,
+      dirty: false,              // 使用者的修改尚未上傳
+      softDirty: false,          // 只有報價或自動快照不同：不提示待上傳，隨下次上傳一併送出
       deviceId: "",
       syncBaselineAt: "", // 上次「本機資料已完整併入雲端」的時間點，用於偵測長期離線裝置
       repoSizeInfo: null,   // 最近一次儲存庫容量檢查結果 { repoKey, sizeKB, fileBytes, level, checkedAt }
@@ -3290,6 +3322,11 @@ export default {
     let autoPushTimer = null;
     let lastResumePullMs = 0;
     let localMutationSeq = 0;
+    let autoDataSeq = 0;               // 報價等自動資料的變更序號
+    let openCheckPending = false;      // 開啟 App 時的雲端檢查尚未完成（例如當時離線）
+    let hiddenAtMs = 0;
+    let suppressUnloadPrompt = false;
+    const REOPEN_CHECK_MS = 5 * 60 * 1000; // 離開超過 5 分鐘再回來，視同重新開啟
 
     let currentActiveView = "dashboard";
     let dirtyViews = { dashboard: true, portfolio: true, trends: true, transactions: true, settings: true };
@@ -3761,7 +3798,7 @@ export default {
       });
       if (!syncMeta.branch) syncMeta.branch = "main";
       if (!syncMeta.path) syncMeta.path = "smart-ledger-sync.json";
-      if (typeof syncMeta.autoSync !== "boolean") syncMeta.autoSync = true;
+      if (syncMeta.leaveAction !== "REMIND") syncMeta.leaveAction = "UPLOAD";
       if (!Array.isArray(syncMeta.repoSizeSamples)) syncMeta.repoSizeSamples = [];
       if (syncMeta.repoSizeInfo && typeof syncMeta.repoSizeInfo !== "object") syncMeta.repoSizeInfo = null;
       if (!syncMeta.deviceId) {
@@ -4740,7 +4777,7 @@ export default {
         succeeded = true;
         invalidateDerivedCache();
         await syncTodayAutoSnapshot(false);
-        markDirtyAndScheduleSync();
+        markAutoDataChanged();
         refreshAllViews();
         const ignoredList = [
           ...((data.ignored && Array.isArray(data.ignored.tw)) ? data.ignored.tw : []),
@@ -6734,8 +6771,7 @@ export default {
         return;
       }
       await saveSetting("workerUrl", url);
-      updateWorkerStateText();
-      markDirtyAndScheduleSync();
+      updateWorkerStateText(); // 網址只存在本機，不需要同步
       showToast(url ? "已儲存 Worker 報價網址" : "已清除 Worker 報價網址");
     }
 
@@ -6761,6 +6797,7 @@ export default {
       const baseUrl = location.protocol.startsWith("http")
         ? (window.location.origin + window.location.pathname)
         : window.location.href.split("?")[0].split("#")[0];
+      suppressUnloadPrompt = true;
       window.location.replace(`${baseUrl}?v=${encodeURIComponent(APP_VERSION)}_${Date.now()}`);
     }
 
@@ -6812,7 +6849,7 @@ export default {
 
         // 已啟用同步時先拉取雲端最新資料，確保「備份中沒有、但雲端有」的紀錄也能被正確標記刪除
         if (syncOn && navigator.onLine !== false) {
-          await syncWithCloud({ silent: true, reason: "pre-restore" });
+          await syncWithCloud({ silent: true, reason: "pre-restore", pullOnly: !isAutoUploadOn() });
         }
 
         // v3.3.4：所有還原紀錄一律蓋上「現在」的時間戳，讓同步合併時以還原內容為準（而非被雲端較新版本蓋回）
@@ -6995,7 +7032,7 @@ export default {
         // v3.3.4：已啟用同步時改用「刪除墓碑＋新時間戳」重置，否則下次同步會把雲端舊帳全部合併回來
         if (!confirm("⚠️ 目前已啟用雲端同步：重置後，雲端與其他裝置的帳目也會在同步後一併清除並換成範例資料。\n\n若只想清除這台裝置，請先按「清除本機同步設定」再重置。\n\n確定繼續？")) return;
         if (navigator.onLine !== false) {
-          await syncWithCloud({ silent: true, reason: "pre-reset" });
+          await syncWithCloud({ silent: true, reason: "pre-reset", pullOnly: !isAutoUploadOn() });
         }
         const ts = nowIso();
         const tombAll = (list) => (list || []).filter(Boolean).map(x => (x.deletedAt ? x : { ...x, deletedAt: ts, updatedAt: ts }));
@@ -7127,6 +7164,7 @@ export default {
       snap.deletedAt = null;
       upsertSnapshotInMemory(snap);
       await idbPut("asset_snapshots", snap);
+      if (!syncMeta.softDirty) await saveSyncMetaKey("softDirty", true);
     }
 
     async function manualUpdateTodaySnapshot() {
@@ -8656,7 +8694,7 @@ export default {
       }
     }
 
-    async function putRemoteGitHubFile(envelopeObj, sha) {
+    async function putRemoteGitHubFile(envelopeObj, sha, leaving = false) {
       const url = getGitHubContentApiUrl();
       const body = {
         message: `sync: 智慧記帳本 ${todayStr()} (${syncMeta.deviceId || "Web"})`,
@@ -8664,6 +8702,7 @@ export default {
         branch: (syncMeta.branch || "main").trim()
       };
       if (sha) body.sha = sha;
+      const bodyText = JSON.stringify(body);
 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 25000);
@@ -8671,7 +8710,8 @@ export default {
         const resp = await fetch(url, {
           method: "PUT",
           headers: { ...getGitHubHeaders(), "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          body: bodyText,
+          keepalive: leaving && bodyText.length < 60000,
           signal: controller.signal
         });
         if (resp.status === 409) throw new Error("CONFLICT_409");
@@ -8724,7 +8764,7 @@ export default {
         } else if (lastSyncError) {
           pill.textContent = "⚠️ 異常";
           pill.classList.add("state-error");
-        } else if (lastSyncNetworkIssue) {
+        } else if (lastSyncNetworkIssue && (isAutoUploadOn() || !syncMeta.dirty)) {
           pill.textContent = "☁️ 待重試";
           pill.classList.add("state-dirty");
         } else if (syncMeta.dirty) {
@@ -8737,13 +8777,14 @@ export default {
       }
 
       if (syncBtn) syncBtn.disabled = isSyncingNow;
+      if (!configured || isSyncingNow || !syncMeta.dirty) hideSyncReminder();
 
       if (badge && statusText && lastTimeEl) {
         if (!configured) {
           badge.textContent = "尚未設定";
           badge.className = "badge badge-gray";
           statusText.textContent = "尚未綁定 GitHub 私人儲存庫";
-          lastTimeEl.textContent = "填入下方資訊或貼上配對碼即可啟用 iPhone / iPad 自動同步";
+          lastTimeEl.textContent = "填入下方資訊或貼上配對碼即可啟用 iPhone / iPad 同步";
         } else if (isSyncingNow) {
           badge.textContent = "同步中...";
           badge.className = "badge badge-usd";
@@ -8755,20 +8796,21 @@ export default {
         } else if (!online) {
           badge.textContent = "離線暫存";
           badge.className = "badge badge-gray";
-          statusText.textContent = syncMeta.dirty ? "目前離線，新變更已暫存本機（連網後自動上傳）" : "目前離線，可正常離線記帳";
+          statusText.textContent = syncMeta.dirty ? (isAutoUploadOn() ? "目前離線，新變更已暫存本機（連網後自動上傳）" : "目前離線，變更已存在本機；連網後請點右上角圖示上傳") : "目前離線，可正常離線記帳";
         } else if (lastSyncNetworkIssue) {
           badge.textContent = "網路不穩";
           badge.className = "badge badge-gray";
           statusText.textContent = (syncMeta.dirty ? "網路連線不穩，本機變更已安全暫存，" : "網路連線不穩，") +
-            (syncMeta.autoSync ? "稍後會自動重試（也可按「立即同步」）" : "請稍後按「立即同步」");
+            (isAutoUploadOn() ? "稍後會自動重試（也可按「立即同步」）" : "請稍後按「立即同步」");
         } else if (syncMeta.dirty) {
           badge.textContent = "待上傳";
           badge.className = "badge badge-usd";
-          statusText.textContent = syncMeta.autoSync ? "偵測到本機變更，將於數秒內自動加密上傳" : "有尚未上傳的本機變更，請點擊「立即同步」";
+          statusText.textContent = isAutoUploadOn() ? "偵測到本機變更，將於數秒內自動加密上傳" : "有變更還沒上傳，請點右上角圖示或「立即同步」";
         } else {
           badge.textContent = "已同步";
           badge.className = "badge badge-green";
-          statusText.textContent = `已連線至 ${syncMeta.owner}/${syncMeta.repo}（${syncMeta.deviceId}）`;
+          statusText.textContent = `已連線至 ${syncMeta.owner}/${syncMeta.repo}（${syncMeta.deviceId}）`
+            + (syncMeta.softDirty && !isAutoUploadOn() ? "。報價與今日快照會在下次上傳時一併送出" : "");
         }
 
         if (configured && syncMeta.lastSyncedAt) {
@@ -9083,7 +9125,7 @@ export default {
 
     // 網路問題造成同步失敗時，以遞增間隔自動重試（30 秒 → 1 → 2 → 5 → 10 分鐘）
     function scheduleNetworkRetry() {
-      if (!isSyncConfigured() || !syncMeta.autoSync) return;
+      if (!isSyncConfigured() || !isAutoUploadOn()) return;
       clearTimeout(syncRetryTimer);
       const delay = SYNC_RETRY_DELAYS_MS[Math.min(syncRetryAttempt, SYNC_RETRY_DELAYS_MS.length - 1)];
       syncRetryAttempt++;
@@ -9105,22 +9147,62 @@ export default {
     }
 
     function scheduleAutoPush(delayMs = 15000) {
-      if (!isSyncConfigured() || !syncMeta.autoSync || navigator.onLine === false) return;
+      if (!isSyncConfigured() || !isAutoUploadOn() || navigator.onLine === false) return;
       clearTimeout(autoPushTimer);
       autoPushTimer = setTimeout(() => {
         syncWithCloud({ silent: true, reason: "auto-edit" });
       }, delayMs);
     }
 
+    function isAutoUploadOn() { return syncMeta.autoUpload === true; }
+
     function markDirtyAndScheduleSync() {
       localMutationSeq++;
       saveSyncMetaKey("dirty", true).catch(() => {});
       updateSyncStatusUI();
       scheduleAutoPush(15000);
+      prewarmSyncKey();
+    }
+
+    // 報價等自動產生的資料：手動上傳模式不提示待上傳，避免為了報價多一次 commit
+    function markAutoDataChanged() {
+      if (isAutoUploadOn()) { markDirtyAndScheduleSync(); return; }
+      autoDataSeq++;
+      saveSyncMetaKey("softDirty", true).catch(() => {});
+      updateSyncStatusUI();
+    }
+
+    // 先備妥加密金鑰，離開 App 時才能在短時間內完成上傳
+    function prewarmSyncKey() {
+      if (!isSyncConfigured() || isAutoUploadOn() || syncMeta.leaveAction !== "UPLOAD") return;
+      if (cachedSyncKey && cachedSyncKey.passphrase === syncMeta.passphrase) return;
+      encryptSyncPayload({}, syncMeta.passphrase).catch(() => {});
+    }
+
+    function showSyncReminder() {
+      if (isSyncConfigured() && !isAutoUploadOn() && syncMeta.dirty) document.getElementById("sync-reminder").hidden = false;
+    }
+
+    function hideSyncReminder() {
+      document.getElementById("sync-reminder").hidden = true;
+    }
+
+    // 開啟 App（或離開一段時間後回來）：只下載雲端更新，不上傳；仍有未上傳的變更時提醒
+    async function checkCloudOnOpen(reason) {
+      for (let i = 0; i < 30 && isSyncingNow; i++) await new Promise(r => setTimeout(r, 1000));
+      openCheckPending = true;
+      let ok = false;
+      if (navigator.onLine !== false) {
+        ok = await syncWithCloud({ silent: true, reason, pullOnly: true });
+        openCheckPending = !ok;
+      }
+      showSyncReminder();
+      return ok;
     }
 
     async function syncWithCloud(opts = {}) {
-      const { silent = false, forcePush = false, reason = "manual" } = opts;
+      const { silent = false, forcePush = false, reason = "manual", pullOnly = false } = opts;
+      // pullOnly：只下載並合併，不上傳，也不把尚未上傳的變更標記為已同步
       if (!isSyncConfigured()) {
         if (!silent) {
           openSyncSettingsSection();
@@ -9148,15 +9230,27 @@ export default {
         for (let attempt = 0; attempt < 3; attempt++) {
           const seqAtAttempt = localMutationSeq;
           const canFastCheck = !forcePush && reason !== "save" && attempt === 0 && Boolean(syncMeta.remoteSha) && !isLocalUntouchedDemo();
-          let remote = await fetchRemoteGitHubFile({
+          // 離開 App 時間有限：直接以已知版本上傳，省去一次查詢；若雲端已有更新會收到 409，改走完整合併
+          const uploadDirectly = canFastCheck && reason === "leave" && syncMeta.dirty;
+          let remote = uploadDirectly ? { exists: true, notModified: true, sha: syncMeta.remoteSha, etag: "", envelope: null } : await fetchRemoteGitHubFile({
             ifNoneMatch: canFastCheck ? (syncMeta.remoteEtag || "") : "",
             knownSha: canFastCheck ? (syncMeta.remoteSha || "") : ""
           });
 
           const remoteUnchanged = canFastCheck && remote.exists && (remote.notModified || (remote.sha && remote.sha === syncMeta.remoteSha));
 
+          // 只下載：雲端沒有更新（或尚無檔案）就不動作，保留待上傳狀態
+          if (pullOnly && (remoteUnchanged || !remote.exists)) {
+            if (remote.etag && remote.etag !== syncMeta.remoteEtag) await saveSyncMetaKey("remoteEtag", remote.etag);
+            if (!remote.exists && !isLocalUntouchedDemo()) await saveSyncMetaKey("dirty", true);
+            lastResumePullMs = Date.now();
+            markSyncSucceeded();
+            return true;
+          }
+          const uploadSoft = !silent && syncMeta.softDirty; // 使用者親自點同步時，連同報價與快照一起上傳
+
           // 快速通道 A：雲端未更動（304 / SHA 相符）且本機無新變更 → 直接跳過解密、資料庫重寫與畫面重繪
-          if (remoteUnchanged && !syncMeta.dirty && localMutationSeq === seqAtAttempt) {
+          if (remoteUnchanged && !syncMeta.dirty && !uploadSoft && localMutationSeq === seqAtAttempt) {
             if (remote.etag && remote.etag !== syncMeta.remoteEtag) {
               await saveSyncMetaKey("remoteEtag", remote.etag);
             }
@@ -9167,13 +9261,14 @@ export default {
           }
 
           // 快速通道 B：雲端未更動，僅本機有新修改 → 直接壓縮加密上傳，免除無謂解密與重寫本機庫（若發生 409 衝突會自動退回完整合併重試）
-          if (remoteUnchanged && syncMeta.dirty && !isLocalUntouchedDemo()) {
+          if (remoteUnchanged && (syncMeta.dirty || uploadSoft) && !isLocalUntouchedDemo()) {
             const fastBaselineIso = nowIso();
+            const autoSeqAtBuild = autoDataSeq;
             const localPayload = buildSyncPayloadObject();
             const encryptedEnv = await encryptSyncPayload(localPayload, syncMeta.passphrase);
             let newSha = "";
             try {
-              newSha = await putRemoteGitHubFile(encryptedEnv, remote.sha || syncMeta.remoteSha);
+              newSha = await putRemoteGitHubFile(encryptedEnv, remote.sha || syncMeta.remoteSha, reason === "leave");
             } catch (putErr) {
               if (putErr && putErr.message === "CONFLICT_409" && attempt < 2) {
                 await saveSyncMetaKey("remoteEtag", "");
@@ -9187,6 +9282,7 @@ export default {
             await saveSyncMetaKey("lastSyncedAt", nowIso());
             await saveSyncMetaKey("syncBaselineAt", fastBaselineIso);
             await saveSyncMetaKey("dirty", mutatedDuringSync);
+            await saveSyncMetaKey("softDirty", autoDataSeq !== autoSeqAtBuild);
             needFollowUpSync = mutatedDuringSync;
             lastResumePullMs = Date.now();
             markSyncSucceeded();
@@ -9228,7 +9324,19 @@ export default {
             finalPayload = buildSyncPayloadObject();
           }
 
+          const autoSeqAtBuild = autoDataSeq;
           const finalFp = canonicalSyncFingerprint(finalPayload);
+          if (pullOnly && finalFp !== remoteFp) {
+            // 已併入雲端更新，但本機仍有雲端沒有的內容：不更新 syncBaselineAt，避免未上傳的紀錄日後被誤判為已上傳
+            await saveSyncMetaKey("remoteSha", remote.sha || "");
+            await saveSyncMetaKey("remoteEtag", remote.etag || "");
+            await saveSyncMetaKey("softDirty", true);
+            lastResumePullMs = Date.now();
+            markSyncSucceeded();
+            refreshAllViews();
+            showToast("已下載雲端的最新資料");
+            return true;
+          }
           const needPush = forcePush || !remote.exists || finalFp !== remoteFp;
 
           let newSha = remote.sha;
@@ -9256,11 +9364,13 @@ export default {
             showToast(`此裝置超過 ${TOMBSTONE_RETENTION_DAYS} 天未同步，已移除 ${purgedCount} 筆已在其他裝置刪除的舊紀錄`);
           }
           await saveSyncMetaKey("dirty", mutatedDuringSync);
+          await saveSyncMetaKey("softDirty", autoDataSeq !== autoSeqAtBuild);
           needFollowUpSync = mutatedDuringSync;
           lastResumePullMs = Date.now();
           markSyncSucceeded();
           refreshAllViews();
 
+          if (pullOnly && purgedCount === 0) showToast("已下載雲端的最新資料");
           if (!silent && purgedCount === 0) {
             showToast(needPush
               ? (forcePush ? "已以本機資料強制覆蓋雲端！" : "雲端壓縮加密同步完成！")
@@ -9275,7 +9385,7 @@ export default {
           lastSyncError = "";
           lastSyncNetworkIssue = true;
           scheduleNetworkRetry();
-          if (!silent) showToast("網路連線不穩，變更已安全暫存於本機，稍後將自動重試同步");
+          if (!silent) showToast(isAutoUploadOn() ? "網路連線不穩，變更已安全暫存於本機，稍後將自動重試同步" : "網路連線不穩，變更已存在本機，請稍後再點一次");
           return false;
         }
         lastSyncNetworkIssue = false;
@@ -9336,7 +9446,8 @@ export default {
       if (passEl) passEl.value = String(syncMeta.passphrase || "");
 
       const autoEl = document.getElementById("sync-auto-toggle");
-      if (autoEl) autoEl.checked = syncMeta.autoSync !== false;
+      if (autoEl) autoEl.checked = isAutoUploadOn();
+      renderSyncModeUI();
       try { renderRepoSizeUI(); } catch (e) {}
       updateSyncStatusUI();
     }
@@ -9363,11 +9474,38 @@ export default {
       }
     }
 
+    function renderSyncModeUI() {
+      const auto = isAutoUploadOn();
+      const upload = syncMeta.leaveAction === "UPLOAD";
+      document.getElementById("sync-auto-desc").textContent = auto
+        ? "每次修改後約 15 秒自動上傳，更新報價也會上傳；儲存庫會增加得較快。"
+        : "目前關閉：開啟 App 時只下載更新；修改後顯示「待上傳」，由您點右上角圖示上傳。";
+      document.getElementById("sync-leave-row").hidden = auto;
+      document.getElementById("sync-leave-UPLOAD").classList.toggle("active", upload);
+      document.getElementById("sync-leave-REMIND").classList.toggle("active", !upload);
+      document.getElementById("sync-leave-desc").textContent = upload
+        ? "切換到其他 App 或回主畫面時會上傳一次。手機可能提早中斷，若沒有傳完，下次開啟時會提醒。"
+        : "離開時不上傳。下次開啟時，畫面上方會顯示提醒。";
+    }
+
+    async function setSyncLeaveAction(action) {
+      await saveSyncMetaKey("leaveAction", action === "REMIND" ? "REMIND" : "UPLOAD");
+      renderSyncModeUI();
+    }
+
     async function onToggleAutoSync() {
       const checked = document.getElementById("sync-auto-toggle").checked;
-      await saveSyncMetaKey("autoSync", checked);
+      await saveSyncMetaKey("autoUpload", checked);
+      if (!checked) {
+        clearTimeout(autoPushTimer);
+        clearTimeout(syncRetryTimer);
+        syncRetryTimer = null;
+      } else if (syncMeta.dirty) {
+        scheduleAutoPush(3000);
+      }
+      renderSyncModeUI();
       updateSyncStatusUI();
-      showToast(checked ? "已開啟自動同步（開啟自動拉取＋編輯後自動上傳）" : "已切換為純手動同步模式");
+      showToast(checked ? "已開啟：修改後自動上傳" : "已關閉：修改後由您手動上傳");
     }
 
     async function saveSyncSettings(triggerSyncNow = true) {
@@ -9377,7 +9515,6 @@ export default {
       const path = (document.getElementById("sync-path").value.trim() || "smart-ledger-sync.json").replace(/^\/+/, "");
       const token = document.getElementById("sync-token").value.trim();
       const passphrase = document.getElementById("sync-passphrase").value;
-      const autoSync = document.getElementById("sync-auto-toggle").checked;
 
       if (!owner || !repo || !token || !passphrase) {
         showToast("請完整填寫帳號、私人庫名稱、Token 與加密密碼");
@@ -9395,7 +9532,6 @@ export default {
       await saveSyncMetaKey("path", path);
       await saveSyncMetaKey("token", token);
       await saveSyncMetaKey("passphrase", passphrase);
-      await saveSyncMetaKey("autoSync", autoSync);
       if (targetChanged) {
         await saveSyncMetaKey("remoteSha", "");
         await saveSyncMetaKey("remoteEtag", "");
@@ -9534,7 +9670,6 @@ export default {
         await saveSyncMetaKey("path", String(parsed.path || "smart-ledger-sync.json").trim());
         await saveSyncMetaKey("token", String(parsed.token).trim());
         await saveSyncMetaKey("passphrase", String(parsed.passphrase));
-        await saveSyncMetaKey("autoSync", true);
         await saveSyncMetaKey("remoteSha", "");
         await saveSyncMetaKey("remoteEtag", "");
         await saveSyncMetaKey("syncBaselineAt", "");
@@ -9552,22 +9687,39 @@ export default {
       }
     }
 
-    // 監聽前景切換與恢復連網事件：退至背景時立即補傳未上傳變更，返回前景時以 ETag 快速檢查同步並確保設定表單已回填
+    // 前景／背景切換。手動上傳模式：離開時依設定上傳一次；離開超過 5 分鐘再回來，視同重新開啟並檢查雲端更新
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") {
-        syncSettingsInputsIfNeeded(false);
-      }
-      if (!isSyncConfigured() || !syncMeta.autoSync || navigator.onLine === false) return;
-      if (document.visibilityState === "hidden") {
-        if (syncMeta.dirty && !isSyncingNow) {
-          syncWithCloud({ silent: true, reason: "background-flush" });
+      const visible = document.visibilityState === "visible";
+      if (visible) syncSettingsInputsIfNeeded(false);
+      const awayMs = hiddenAtMs ? Date.now() - hiddenAtMs : 0;
+      hiddenAtMs = visible ? 0 : Date.now();
+      if (!isAppBooted || !isSyncConfigured()) return;
+
+      if (!isAutoUploadOn()) {
+        if (visible) {
+          if (awayMs < REOPEN_CHECK_MS && !openCheckPending) return;
+          if (document.querySelector(".modal-backdrop.open")) { openCheckPending = true; return; } // 填寫中，不更動資料
+          checkCloudOnOpen("resume");
+        } else if (syncMeta.dirty && syncMeta.leaveAction === "UPLOAD" && navigator.onLine !== false && !isSyncingNow
+          && !document.getElementById("entry-modal").classList.contains("open")) { // 記到一半切換 App：先不上傳
+          syncWithCloud({ silent: true, reason: "leave" });
         }
-      } else if (document.visibilityState === "visible") {
-        const elapsed = Date.now() - lastResumePullMs;
-        if (syncMeta.dirty || elapsed > 30000) {
-          syncWithCloud({ silent: true, reason: "resume" });
-        }
+        return;
       }
+
+      if (navigator.onLine === false) return;
+      if (!visible) {
+        if (syncMeta.dirty && !isSyncingNow) syncWithCloud({ silent: true, reason: "background-flush" });
+      } else if (syncMeta.dirty || Date.now() - lastResumePullMs > 30000) {
+        syncWithCloud({ silent: true, reason: "resume" });
+      }
+    });
+
+    // 電腦瀏覽器：關閉分頁前提醒（iPhone／iPad 不支援這種提示）
+    window.addEventListener("beforeunload", (e) => {
+      if (suppressUnloadPrompt || !isSyncConfigured() || isAutoUploadOn() || !syncMeta.dirty || navigator.onLine === false) return;
+      e.preventDefault();
+      e.returnValue = "";
     });
 
     window.addEventListener("pageshow", () => {
@@ -9582,7 +9734,11 @@ export default {
       clearTimeout(syncRetryTimer);
       syncRetryTimer = null;
       updateSyncStatusUI();
-      if (isSyncConfigured() && syncMeta.autoSync) {
+      if (isSyncConfigured() && !isAutoUploadOn()) {
+        if (!isAppBooted) return;
+        showToast(syncMeta.dirty ? "已恢復網路連線，有變更待上傳" : "已恢復網路連線");
+        if (openCheckPending && !document.querySelector(".modal-backdrop.open")) checkCloudOnOpen("online");
+      } else if (isSyncConfigured()) {
         if (isAppBooted) {
           showToast(syncMeta.dirty ? "已恢復網路連線，正在上傳離線期間的變更…" : "已恢復網路連線，正在檢查雲端更新…");
         }
@@ -9604,7 +9760,7 @@ export default {
       if (!el) return;
       const map = {
         checking: ["📴 離線啟動：檢查中…", "var(--surface-2)", "var(--text-2)"],
-        ready: ["📴 離線啟動：✅ 已啟用。沒有網路也能開啟 App；離線時的記帳會先存在本機，恢復連線後自動同步雲端。", "var(--ok-bg)", "var(--ok-text)"],
+        ready: ["📴 離線啟動：✅ 已啟用。沒有網路也能開啟 App；離線時的記帳會先存在本機，恢復連線後即可上傳雲端。", "var(--ok-bg)", "var(--ok-text)"],
         missing: ["📴 離線啟動：⚠️ 未啟用。請把 sw.js 上傳到與本頁相同的 GitHub 資料夾，再於有網路時重新開啟一次。（已開啟的 App 仍可離線記帳）", "var(--note-bg)", "var(--note-text)"],
         file: ["📴 離線啟動：以本機檔案（file://）開啟時不支援，請改用 GitHub Pages 的 https 網址。", "var(--surface-2)", "var(--text-2)"],
         unsupported: ["📴 離線啟動：此瀏覽器不支援 Service Worker。", "var(--surface-2)", "var(--text-2)"]
@@ -9722,8 +9878,8 @@ export default {
         refreshAllViews();
         // 啟動載入完畢立即同步回填設定表單與狀態列，確保兩者永遠一致
         renderSyncSettingsUI();
-        if (isSyncConfigured() && syncMeta.autoSync && navigator.onLine !== false) {
-          syncWithCloud({ silent: true, reason: "boot" })
+        if (isSyncConfigured() && (!isAutoUploadOn() || navigator.onLine !== false)) {
+          (isAutoUploadOn() ? syncWithCloud({ silent: true, reason: "boot" }) : checkCloudOnOpen("boot"))
             .then(ok => { if (ok) maybeAutoCheckRepoSize(); })
             .catch(() => {});
         }
